@@ -85,7 +85,7 @@ void timeSync() {
 
 void connectWiFi() {
   if (wifiNetworkCount == 0) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.println("No WiFi networks saved!");
@@ -94,7 +94,7 @@ void connectWiFi() {
     return;
   }
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Connecting to:");
@@ -115,7 +115,7 @@ void connectWiFi() {
   
   if (WiFi.status() == WL_CONNECTED) {
     wifiConnected = true;
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Connected!");
@@ -127,7 +127,7 @@ void connectWiFi() {
     configTime(0, 0, "pool.ntp.org", "time.nist.gov");
   } else {
     wifiConnected = false;
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.print("Failed to connect");
@@ -138,7 +138,7 @@ void connectWiFi() {
 
 void addWiFiNetworkOnWatch() {
   if (wifiNetworkCount >= MAX_WIFI_NETWORKS) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.print("Max networks (5) reached!");
@@ -154,7 +154,7 @@ void addWiFiNetworkOnWatch() {
   
   if (!inputStringOnWatch("Password:", newPassword, MAX_WIFI_PASS)) return;
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Confirm?");
@@ -178,7 +178,7 @@ void addWiFiNetworkOnWatch() {
       wifiNetworkCount++;
       saveWiFiNetworksToNVS();
       
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 20);
       display.print("Network added!");
@@ -191,7 +191,7 @@ void addWiFiNetworkOnWatch() {
       return;
     }
     if (button_is_pressed(btn8, true)) {
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 20);
       display.print("Cancelled");
@@ -212,7 +212,7 @@ bool inputStringOnWatch(const char* label, char* buffer, int maxLen) {
   int charIndex = 0;
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print(label);
@@ -272,7 +272,7 @@ void wifiNetworkMenu() {
   int selectedIdx = 0;
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("WiFi Networks (");
@@ -349,7 +349,7 @@ void wifiNetworkMenu() {
 void deleteWiFiNetwork(int idx) {
   if (idx < 0 || idx >= wifiNetworkCount) return;
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Delete?");
@@ -367,7 +367,7 @@ void deleteWiFiNetwork(int idx) {
       wifiNetworkCount--;
       saveWiFiNetworksToNVS();
       
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 20);
       display.println("Network deleted!");
@@ -383,7 +383,7 @@ void deleteWiFiNetwork(int idx) {
 }
 
 void scanWiFiNetworks() {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Scanning networks...");
@@ -392,7 +392,7 @@ void scanWiFiNetworks() {
   int numNetworks = WiFi.scanNetworks();
   
   if (numNetworks == 0) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.print("No networks found");
@@ -419,7 +419,7 @@ void scanWiFiNetworks() {
   int selectedIdx = 0;
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(2);
     display.setCursor(0, 0);
     display.print("Found: ");
@@ -463,7 +463,7 @@ void scanWiFiNetworks() {
       int idx = indices[selectedIdx];
       String selectedSSID = WiFi.SSID(idx);
       
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 0);
       display.print("SSID: ");
@@ -489,7 +489,7 @@ void scanWiFiNetworks() {
               wifiNetworkCount++;
               saveWiFiNetworksToNVS();
               
-              display.fillScreen(ST77XX_BLACK);
+              display.fillScreen(colourBG);
               display.setTextSize(1);
               display.setCursor(0, 20);
               display.print("Network saved!");
@@ -515,7 +515,7 @@ void scanWiFiNetworks() {
 
 void disconnectWiFi() {
   if (!wifiConnected) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.print("Not connected");
@@ -524,7 +524,7 @@ void disconnectWiFi() {
     return;
   }
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Disconnect?");
@@ -540,7 +540,7 @@ void disconnectWiFi() {
       WiFi.disconnect(true);
       wifiConnected = false;
       
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 20);
       display.print("Disconnected!");
@@ -557,7 +557,7 @@ void disconnectWiFi() {
 
 void wifiMenu(void) {
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("WiFi Menu");
@@ -651,7 +651,7 @@ void addWiFiNetworkSerial() {
   Serial.print(wifiNetworkCount);
   Serial.println("/5");
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 20);
   display.println("Network added via");
@@ -732,7 +732,7 @@ void connectWiFiSerial() {
   Serial.print("\nConnecting to: ");
   Serial.println(wifiNetworks[currentWiFiIndex].ssid);
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.println("Connecting WiFi");
@@ -759,7 +759,7 @@ void connectWiFiSerial() {
     Serial.print(WiFi.RSSI());
     Serial.println(" dBm");
     
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.println("Connected!");
@@ -777,7 +777,7 @@ void connectWiFiSerial() {
     Serial.print("  WiFi Status: ");
     Serial.println(WiFi.status());
     
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.println("Connection failed!");
@@ -865,7 +865,7 @@ void serialWiFiMenu(void) {
 
 void wifiFuncs(){
   while (!button_is_pressed(btn8, true)) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.print("1. Weather");
@@ -884,7 +884,7 @@ void wifiFuncs(){
 
 void getWeather(void) {
   if (!wifiConnected) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.print("WiFi not connected");
@@ -903,7 +903,7 @@ void getWeather(void) {
   // Select target forecast hour (0 = now, 23 = 23 hours from now)
   int hourOffset = 0;
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(5, 5);
     display.print("Weather forecast");
@@ -928,7 +928,7 @@ void getWeather(void) {
     delay(30);
   }
 
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Fetching weather...");
@@ -977,7 +977,7 @@ void getWeather(void) {
     else weatherDesc = "Unknown";
 
     // Display forecast
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Weather @ ");
@@ -1012,7 +1012,7 @@ void getWeather(void) {
       if (button_is_pressed(btn8, true)) break;
     }
   } else {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.print("Weather fetch failed");
@@ -1084,11 +1084,11 @@ void timeSettingsMenu() {
   int dstOffset = getDSTOffset();
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Time Settings");
-    display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
+    display.drawLine(0, 10, SCREEN_WIDTH, 10, colourTEXT);
     
     display.setCursor(0, 20);
     if (selectedOption == 0) {
@@ -1132,7 +1132,7 @@ void timeSettingsMenu() {
     else if (button_is_pressed(btn4)) {
       if (selectedOption == 0) {
         while (true) {
-          display.fillScreen(ST77XX_BLACK);
+          display.fillScreen(colourBG);
           display.setTextSize(1);
           display.setCursor(0, 0);
           display.print("Time Offset (hours)");
@@ -1167,7 +1167,7 @@ void timeSettingsMenu() {
       }
       else if (selectedOption == 2) {
         while (true) {
-          display.fillScreen(ST77XX_BLACK);
+          display.fillScreen(colourBG);
           display.setTextSize(1);
           display.setCursor(0, 0);
           display.print("DST Offset (hours)");
@@ -1218,7 +1218,7 @@ void displayTime(void) {
     
     struct tm* timeinfo = localtime(&now);
     
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Time");
@@ -1280,7 +1280,7 @@ void displayTime(void) {
 
 bool fetchWordDefinition(const char* word) {
   if (!wifiConnected) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.println("WiFi not connected");
@@ -1353,11 +1353,11 @@ void dictCharacterInput(char* buffer, int maxLen) {
   int charsetSize = strlen(charset);
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.println("Dictionary - Search");
-    display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
+    display.drawLine(0, 10, SCREEN_WIDTH, 10, colourTEXT);
     
     // Display input word with scrolling
     display.setCursor(0, 15);
@@ -1410,7 +1410,7 @@ void dictCharacterInput(char* buffer, int maxLen) {
     }
     else if (button_is_pressed(btn8, true)) {
       if (strlen(buffer) > 0) {
-        display.fillScreen(ST77XX_BLACK);
+        display.fillScreen(colourBG);
         display.setTextSize(1);
         display.setCursor(0, 25);
         display.println("Searching...");
@@ -1419,7 +1419,7 @@ void dictCharacterInput(char* buffer, int maxLen) {
         if (fetchWordDefinition(buffer)) {
           return;
         } else {
-          display.fillScreen(ST77XX_BLACK);
+          display.fillScreen(colourBG);
           display.setTextSize(1);
           display.setCursor(0, 20);
           display.println("Word not found!");
@@ -1439,7 +1439,7 @@ void dictCharacterInput(char* buffer, int maxLen) {
 void dictDisplayWord(int defIndex) {
   if (defIndex < 0 || defIndex >= dictResult.definitionCount) return;
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(2);
   display.setCursor(0, 0);
   display.println(dictResult.word);
@@ -1492,11 +1492,11 @@ void dictDisplayResult() {
 
 void dictionary(void) {
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.println("Dictionary");
-    display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
+    display.drawLine(0, 10, SCREEN_WIDTH, 10, colourTEXT);
     
     display.setCursor(0, 20);
     if (wifiConnected) {

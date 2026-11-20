@@ -14,7 +14,7 @@ const char *labels[] = {"Btn 1", "Btn 2", "Btn 3", "Btn 4", "Btn 5", "Btn 6", "B
 
 void settings() {
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 10);
     display.println("1. Tune Btns");
@@ -44,7 +44,7 @@ void tuneButtonVals() {
   int samples[sampleCount];
 
   for (int i = 0; i < 8; i++) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(2);
     display.setCursor(0, 30);
     display.print("Push ");
@@ -67,7 +67,7 @@ void tuneButtonVals() {
     }
     *btnRefs[i] = samples[sampleCount/2];
 
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setCursor(0, 30);
     display.print(labels[i]);
     display.print(" Set");
@@ -82,7 +82,7 @@ void prefs() {
   int settingIndex = 0;
   bool displayOff = false;
   while(!button_is_pressed(btn8, true)){
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(2);
     display.setCursor(0,0);
     display.print(settingFuncs[settingIndex]);
@@ -182,7 +182,7 @@ void prefs() {
 void debug() {
   int posY;
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("ADC: ");
@@ -231,7 +231,7 @@ void chipStats() {
 
   int scroll = 0;
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     for (int i = 0; i < 5 && i + scroll < n; i++) {
       int y = 8 + i * 12;
@@ -257,7 +257,7 @@ void runtimeStats() {
     unsigned long mins = (seconds % 3600) / 60;
     unsigned long secs = seconds % 60;
 
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     int y=8;
     display.setCursor(0,0); display.print("ESP32-C3 Runtime");
@@ -285,7 +285,7 @@ void runtimeStats() {
 }
 */
 void btnSettings(){
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setCursor(5, 20);
   display.print("1. Save Btn Vals");
   display.setCursor(5, 30);
@@ -309,7 +309,7 @@ void btnSettings(){
 void TFTSettings() {
   while(!button_is_pressed(btn8, true)){
 
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setCursor(5, 10);
     display.print("Rotation: ");
     display.print(rotation%4);
@@ -341,7 +341,7 @@ void TFTSettings() {
     }
 
     display.setCursor(0, 62);
-    display.print("1/5: +/-  2: rot          3: invert 4: wheel");
+    display.print("1/5: +/-  2: rotate       3: invert 4: wheel");
 
     BL_power = constrain(BL_power, 0, 4095);
 

@@ -25,7 +25,7 @@ void matrixCalculator();
 
 void maths(void) {
   while(true){
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0,30);
     display.print(mathsFuncs[selectedMathsFunction - 1]);
@@ -95,7 +95,7 @@ void calculator() {
   bool error = false;
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(2);
     display.setCursor(0, 0);
     if (showResult) {
@@ -118,11 +118,11 @@ void calculator() {
       x = (i % 6) * spacing;
       y = 20 + (i / 6) * 10;
       if (i == selected) {
-        display.fillRect(x-1, y-1, spacing, 10, ST77XX_WHITE);
-        display.setTextColor(ST77XX_BLACK);
+        display.fillRect(x-1, y-1, spacing, 10, colourTEXT);
+        display.setTextColor(colourBG);
         display.setCursor(x, y);
         display.print(activeScreen[i]);
-        display.setTextColor(ST77XX_WHITE);
+        display.setTextColor(colourTEXT);
       } else {
         display.setCursor(x, y);
         display.print(activeScreen[i]);
@@ -216,7 +216,7 @@ void unitConverter(void){
     int absSel;
 
     while (true){
-        display.fillScreen(ST77XX_BLACK);
+        display.fillScreen(colourBG);
         display.setTextSize(1);
         display.setCursor(0, 25);
         display.print("Type: ");
@@ -315,7 +315,7 @@ void graphPlotter(void) {
   int absSel;
 
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(2);
     display.setCursor(0, 0);
     display.print("Graph");
@@ -336,11 +336,11 @@ void graphPlotter(void) {
       x = (i % 6) * spacing;
       y = 35 + (i / 6) * 10;
       if (i == selected) {
-        display.fillRect(x-1, y-1, spacing, 10, ST77XX_WHITE);
-        display.setTextColor(ST77XX_BLACK);
+        display.fillRect(x-1, y-1, spacing, 10, colourTEXT);
+        display.setTextColor(colourBG);
         display.setCursor(x, y);
         display.print(activeScreen[i]);
-        display.setTextColor(ST77XX_WHITE);
+        display.setTextColor(colourTEXT);
       } else {
         display.setCursor(x, y);
         display.print(activeScreen[i]);
@@ -414,7 +414,7 @@ void graphPlotter(void) {
 }
 
 bool plotGraph(char* equation, double xMin, double xMax, double yMin, double yMax) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Plotting...");
@@ -422,13 +422,13 @@ bool plotGraph(char* equation, double xMin, double xMax, double yMin, double yMa
   
   delay(500);
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   
   int centerX = SCREEN_WIDTH / 2;
   int centerY = SCREEN_HEIGHT / 2;
   
-  display.drawLine(0, centerY, SCREEN_WIDTH - 1, centerY, ST77XX_WHITE);
-  display.drawLine(centerX, 0, centerX, SCREEN_HEIGHT - 1, ST77XX_WHITE);
+  display.drawLine(0, centerY, SCREEN_WIDTH - 1, centerY, colourTEXT);
+  display.drawLine(centerX, 0, centerX, SCREEN_HEIGHT - 1, colourTEXT);
   
   double pixelsPerUnitX = (SCREEN_WIDTH - 1) / (xMax - xMin);
   double pixelsPerUnitY = (SCREEN_HEIGHT - 1) / (yMax - yMin);
@@ -447,7 +447,7 @@ bool plotGraph(char* equation, double xMin, double xMax, double yMin, double yMa
       
       if (prevPixelX >= 0 && prevPixelY >= 0 && !isinf(prevY)) {
         if (abs(pixelY - prevPixelY) < SCREEN_HEIGHT / 2) {
-          display.drawLine(prevPixelX, prevPixelY, pixelX, pixelY, ST77XX_WHITE);
+          display.drawLine(prevPixelX, prevPixelY, pixelX, pixelY, colourTEXT);
         }
       }
       
@@ -599,7 +599,7 @@ void baseConverter(void) {
   char inputNumber[MAX_NUMBER_LENGTH] = "";
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.println("Base Converter");
@@ -622,7 +622,7 @@ void baseConverter(void) {
       if (strlen(inputNumber) > 0) {
         convertAndDisplay(inputNumber, sourceBase, targetBase);
       } else {
-        display.fillScreen(ST77XX_BLACK);
+        display.fillScreen(colourBG);
         display.setTextSize(1);
         display.setCursor(0, 20);
         display.println("Enter a number first!");
@@ -658,7 +658,7 @@ void selectBases(int *sourceBase, int *targetBase) {
   int tempTargetBase = *targetBase;
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     if (selectedRole == 0) {
@@ -722,7 +722,7 @@ void inputNum(char* buffer, int maxLen, int base) {
   int charsetSize = strlen(charset);
   
   if (charsetSize == 0) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 20);
     display.println("Invalid base!");
@@ -732,7 +732,7 @@ void inputNum(char* buffer, int maxLen, int base) {
   }
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Enter Base ");
@@ -798,7 +798,7 @@ void convertAndDisplay(const char* number, int sourceBase, int targetBase) {
   for (int i = 0; i < strlen(number); i++) {
     char c = toupper(number[i]);
     if (strchr(charset, c) == NULL) {
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 20);
       display.print("Invalid digit '");
@@ -854,7 +854,7 @@ void convertAndDisplay(const char* number, int sourceBase, int targetBase) {
   }
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Base ");
@@ -943,7 +943,7 @@ void inputMatrix(float m[MAX_MATRIX_SIZE][MAX_MATRIX_SIZE], int &rows, int &cols
   int sel = 0;
 
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setCursor(0,0); display.print("Edit Matrix "); display.print(name);
     display.setCursor(0,22); display.print("Size: ");
     for (int i=0;i<4;i++) {
@@ -962,7 +962,7 @@ void inputMatrix(float m[MAX_MATRIX_SIZE][MAX_MATRIX_SIZE], int &rows, int &cols
 
   int currI=0, currJ=0;
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setCursor(0,0); display.printf("Matrix %c [%dx%d]",name,rows,cols);
     float entry = m[currI][currJ];
     for (int i=0;i<rows;i++) {
@@ -986,7 +986,7 @@ void inputMatrix(float m[MAX_MATRIX_SIZE][MAX_MATRIX_SIZE], int &rows, int &cols
       int dec = 0;
       int digit = (int)(val);
       while (true) {
-        display.fillScreen(ST77XX_BLACK);
+        display.fillScreen(colourBG);
         display.setCursor(0,0); display.printf("Matrix %c[%d,%d]",name,currI+1,currJ+1);
         display.setCursor(0,22); display.print("Val: "); display.print(val,1);
         display.setCursor(0,56); display.print("1/2:-/+ 3/-0.1 7/+0.1 4:OK 8:Ctl");
@@ -1005,7 +1005,7 @@ void inputMatrix(float m[MAX_MATRIX_SIZE][MAX_MATRIX_SIZE], int &rows, int &cols
 }
 
 void showResultMatrix(const char* op, float m[MAX_MATRIX_SIZE][MAX_MATRIX_SIZE], int rows, int cols, float scalar=0) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setCursor(0,0); display.print("Res: "); display.print(op);
   for (int i=0;i<rows;i++)
     for (int j=0;j<cols;j++) {
@@ -1026,7 +1026,7 @@ void showResultMatrix(const char* op, float m[MAX_MATRIX_SIZE][MAX_MATRIX_SIZE],
 
 void showScalarMenu(float &scalar) {
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setCursor(0,0); display.print("Scalar Value:");
     display.setCursor(0,22); display.print(scalar,2);
     display.setCursor(0,56); display.print("1/2:-/+ 3/-0.1 7/+0.1 4:OK 8:Ctl");
@@ -1125,7 +1125,7 @@ void matrixCalculator() {
   int sel=0;
 
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setCursor(0,0); display.print("Matrix Calculator");
     for (int i=0;i<6;i++) {
       int y = 20 + i * 8;
@@ -1213,7 +1213,7 @@ void matrixCalculator() {
         case 11:
           if(rowsA==colsA) {
             float d=matrixDet(matrixA,rowsA);
-            display.fillScreen(ST77XX_BLACK);
+            display.fillScreen(colourBG);
             display.setCursor(0,0); display.print("Det(A)="); display.print(d,3);
             display.setCursor(0,56); display.print("8:Back");
             display.display();
@@ -1223,7 +1223,7 @@ void matrixCalculator() {
         case 12:
           if(rowsB==colsB) {
             float d=matrixDet(matrixB,rowsB);
-            display.fillScreen(ST77XX_BLACK);
+            display.fillScreen(colourBG);
             display.setCursor(0,0); display.print("Det(B)="); display.print(d,3);
             display.setCursor(0,56); display.print("8:Back");
             display.display();
@@ -1235,7 +1235,7 @@ void matrixCalculator() {
             if(matrixInverse(matrixA,rowsA,matrixRes))
               showResultMatrix("invA",matrixRes,rowsA,colsA);
             else {
-              display.fillScreen(ST77XX_BLACK); display.setCursor(0,22);
+              display.fillScreen(colourBG); display.setCursor(0,22);
               display.print("A not invertible");
               display.setCursor(0,56); display.print("8:Back");
               display.display(); while(!button_is_pressed(btn8)) delay(70);
@@ -1247,7 +1247,7 @@ void matrixCalculator() {
             if(matrixInverse(matrixB,rowsB,matrixRes))
               showResultMatrix("invB",matrixRes,rowsB,colsB);
             else {
-              display.fillScreen(ST77XX_BLACK); display.setCursor(0,22);
+              display.fillScreen(colourBG); display.setCursor(0,22);
               display.print("B not invertible");
               display.setCursor(0,56); display.print("8:Back");
               display.display(); while(!button_is_pressed(btn8)) delay(70);
@@ -1290,7 +1290,7 @@ void primeFactorisation() {
   int selectedDigit = 0;
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Prime Factorisation");
@@ -1323,11 +1323,11 @@ void primeFactorisation() {
     int spacing = 25;
     for (int i = 0; i < digitCount; i++) {
       if (i == selectedDigit) {
-        display.fillRect(x-1, y-1, spacing, 12, ST77XX_WHITE);
-        display.setTextColor(ST77XX_BLACK);
+        display.fillRect(x-1, y-1, spacing, 12, colourTEXT);
+        display.setTextColor(colourBG);
         display.setCursor(x, y);
         display.print(digits[i]);
-        display.setTextColor(ST77XX_WHITE);
+        display.setTextColor(colourTEXT);
       } else {
         display.setCursor(x, y);
         display.print(digits[i]);

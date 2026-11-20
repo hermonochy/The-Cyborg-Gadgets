@@ -1,86 +1,13 @@
 // Includes: Shooter, Snake, Flappy Bird, Geometry Dash
 
-
-#define SCREEN_WIDTH 128
-#define SCREEN_HEIGHT 64
-
-#define MAX_COUNT_NUMS 6
-#define SOLUTION_DISPLAY_STEPS 4
-
-struct CountdownStep {
-    int a, b;
-    char op; // '+','-','*','/','^','r'
-    int res;
-    CountdownStep(): a(0), b(0), op(0), res(0) {}
-    CountdownStep(int A, int B, char O, int R): a(A), b(B), op(O), res(R) {}
-};
-
-struct CountdownSolution {
-    int result;
-    int nsteps;
-    CountdownStep steps[64];
-};
-
-
 void games() {
   int selected = 0;
-  const char* gameList[] = {"Arcade Games", "Maths Games"};
+  const char* gameList[] = {"Space Invaders", "Snake", "Car Race", "Geometry Dash", "Flight Sim"};
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
-    display.drawLine(0, 0, SCREEN_WIDTH, 0, ST77XX_WHITE);
-    display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
-    
-    display.setTextSize(1);
-    display.setCursor(2, 2);
-    display.print("Games");
-    
-    display.setTextSize(1);
-    for (int i = 0; i < 2; i++) {
-      display.setCursor(15, 18 + (i * 9));
-      if (i == selected) {
-        display.setTextColor(ST77XX_BLACK);
-        display.fillRect(10, 17 + (i * 9), 108, 10, ST77XX_WHITE);
-        display.print(gameList[i]);
-        display.setTextColor(ST77XX_WHITE);
-      } else {
-        display.print(gameList[i]);
-      }
-    }
-    
-    display.display();
-    delay(50);
-    
-    if (button_is_pressed(btn5)) {
-      selected = (selected + 1) % 2;
-      delay(100);
-    }
-    else if (button_is_pressed(btn1)) {
-      selected = (selected - 1 + 2) % 2;
-      delay(100);
-    }
-    else if (button_is_pressed(btn4)) {
-      switch (selected) {
-        case 0:
-          arcadeGames();
-          break;
-        case 1:
-          mathsGames();
-          break;
-      }
-    }
-    else if (button_is_pressed(btn8, true)) return;
-  }
-}
-
-void arcadeGames() {
-  int selected = 0;
-  const char* gameList[] = {"Shooter", "Snake", "Flappy Bird", "Geometry Dash", "3D Flight"};
-  
-  while (true) {
-    display.fillScreen(ST77XX_BLACK);
-    display.drawLine(0, 0, SCREEN_WIDTH, 0, ST77XX_WHITE);
-    display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
+    display.fillScreen(colourBG);
+    display.drawLine(0, 0, SCREEN_WIDTH, 0, colourTEXT);
+    display.drawLine(0, 10, SCREEN_WIDTH, 10, colourTEXT);
 
     display.setTextSize(1);
     display.setCursor(2, 2);
@@ -90,10 +17,10 @@ void arcadeGames() {
     for (int i = 0; i < 5; i++) {
       display.setCursor(15, 18 + (i * 9));
       if (i == selected) {
-        display.setTextColor(ST77XX_BLACK);
-        display.fillRect(10, 17 + (i * 9), 108, 10, ST77XX_WHITE);
+        display.setTextColor(colourBG);
+        display.fillRect(10, 17 + (i * 9), 108, 10, colourTEXT);
         display.print(gameList[i]);
-        display.setTextColor(ST77XX_WHITE);
+        display.setTextColor(colourTEXT);
       } else {
         display.print(gameList[i]);
       }
@@ -113,19 +40,19 @@ void arcadeGames() {
     else if (button_is_pressed(btn4)) {
       switch (selected) {
         case 0:
-          shooter();
+          spaceInvaders();
           break;
         case 1:
           snake();
           break;
         case 2:
-          flappyBird();
+          carRacer();
           break;
         case 3:
           geometryDash();
           break;
         case 4:
-          flying3D();
+          flightSim();
           break;
       }
     }
@@ -133,205 +60,173 @@ void arcadeGames() {
   }
 }
 
-void mathsGames() {
-  int selected = 0;
-  const char* gameList[] = {"Countdown"};
-  
-  while (true) {
-    display.fillScreen(ST77XX_BLACK);
-    display.drawLine(0, 0, SCREEN_WIDTH, 0, ST77XX_WHITE);
-    display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
-    
-    display.setTextSize(1);
-    display.setCursor(2, 2);
-    display.print("Maths Games");
-    
-    display.setTextSize(1);
-    for (int i = 0; i < 1; i++) {
-      display.setCursor(15, 18 + (i * 9));
-      if (i == selected) {
-        display.setTextColor(ST77XX_BLACK);
-        display.fillRect(10, 17 + (i * 9), 108, 10, ST77XX_WHITE);
-        display.print(gameList[i]);
-        display.setTextColor(ST77XX_WHITE);
-      } else {
-        display.print(gameList[i]);
-      }
-    }
-    
-    display.display();
-    delay(50);
-    
-    if (button_is_pressed(btn5)) {
-      selected = (selected + 1) % 1;
-      delay(100);
-    }
-    else if (button_is_pressed(btn1)) {
-      selected = (selected - 1 + 1) % 1;
-      delay(100);
-    }
-    else if (button_is_pressed(btn4)) {
-      switch (selected) {
-        case 0:
-          countdown();
-          break;
-      }
-    }
-    else if (button_is_pressed(btn8, true)) return;
-  }
-}
-
-
-void shooter() {
-  int playerX = 60;
-  int playerY = 55;
+void spaceInvaders() {
+  uint16_t INV1 = display.color565(0,200,200);
+  uint16_t INV2 = display.color565(200,120,0);
+  uint16_t INV3 = display.color565(200,0,120);
+  uint16_t INV4 = display.color565(120,200,0);
+  uint16_t BUL_COL = display.color565(255,255,255);
+  uint16_t UFO_COL = display.color565(255,200,0);
+  const int cols = 8;
+  const int rows = 4;
+  struct Inv { int x,y; bool alive; uint8_t frame; };
+  Inv inv[rows][cols];
+  int startX = 12;
+  int startY = 0;
+  int gapX = 12;
+  int gapY = 10;
+  for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) { inv[r][c].x = startX + c*gapX; inv[r][c].y = startY + r*gapY; inv[r][c].alive = true; inv[r][c].frame = (r+c)%2; }
+  int dir = 1;
+  unsigned long lastStep = millis();
+  int stepInterval = 600;
+  const int playerW = 12;
+  const int playerH = 4;
+  int playerX = (SCREEN_WIDTH-playerW)/2;
+  int playerY = SCREEN_HEIGHT - 12;
+  const int maxPB = 3;
+  struct PB{int x,y; bool a;};
+  PB pbullets[maxPB];
+  for (int i=0;i<maxPB;i++) pbullets[i].a=false;
+  const int maxEB = 6;
+  struct EB{int x,y; bool a;};
+  EB ebullets[maxEB];
+  for (int i=0;i<maxEB;i++) ebullets[i].a=false;
+  int lives = 3;
   int score = 0;
-  int health = 3;
-  
-  struct Bullet { int x; int y; bool active; };
-  Bullet bullets[8];
-  for (int i = 0; i < 8; i++) bullets[i].active = false;
-  
-  struct Enemy { int x; int y; bool active; };
-  Enemy enemies[3];
-  enemies[1].x = 60;
-  enemies[1].y = 5;
-  enemies[1].active = true;
-
-  unsigned long lastShot = 0;
-  unsigned long lastSpawn = 0;
-
-  while (health > 0) {
-    unsigned long now = millis();
-
-    if (button_is_pressed(btn1, false) && playerX > 0) {
-      playerX -= 2;
-    }
-    if (button_is_pressed(btn4, false) && playerX < 120) {
-      playerX += 2;
-    }
-    if (button_is_pressed(btn2, false) && playerX > 0) {
-      playerX -= 5;
-    }
-    if (button_is_pressed(btn3, false) && playerX < 120) {
-      playerX += 5;
-    }
-    if (button_is_pressed(btn5, false) && now - lastShot > 200) {
-      for (int i = 0; i < 8; i++) {
-        if (!bullets[i].active) {
-          bullets[i].x = playerX + 2;
-          bullets[i].y = playerY - 2;
-          bullets[i].active = true;
-          lastShot = now;
-          break;
-        }
-      }
+  unsigned long lastShoot = 0;
+  int shootCooldown = 300;
+  unsigned long lastEnemyShoot = millis();
+  int enemyShootInterval = 800;
+  bool ufoActive = false;
+  int ufoX = -30;
+  int ufoY = 6;
+  unsigned long lastUfo = millis();
+  int ufoInterval = 12000;
+  unsigned long frameToggle = millis();
+  while (true) {
+    if (button_is_pressed(btn1, false) && playerX > 2) playerX -= 3;
+    if (button_is_pressed(btn4, false) && playerX < SCREEN_WIDTH-playerW-2) playerX += 3;
+    if (button_is_pressed(btn5, false) && millis() - lastShoot > shootCooldown) {
+      for (int i=0;i<maxPB;i++) if (!pbullets[i].a) { pbullets[i].a=true; pbullets[i].x = playerX + playerW/2; pbullets[i].y = playerY; lastShoot = millis(); break; }
     }
     if (button_is_pressed(btn8)) return;
-
-    for (int i = 0; i < 8; i++) {
-      if (bullets[i].active) {
-        bullets[i].y -= 4;
-        if (bullets[i].y < 0) bullets[i].active = false;
+    unsigned long now = millis();
+    if (now - lastStep > stepInterval) {
+      bool hitEdge = false;
+      for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) {
+        int nx = inv[r][c].x + dir*6;
+        if (nx < 2 || nx > SCREEN_WIDTH-10) hitEdge = true;
+      }
+      if (hitEdge) {
+        for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) inv[r][c].y += 8;
+        dir = -dir;
+      } else {
+        for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) inv[r][c].x += dir*6;
+      }
+      lastStep = now;
+      for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) inv[r][c].frame ^= 1;
+      int remaining = 0;
+      for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) remaining++;
+      if (remaining==0) {
+        for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) { inv[r][c].alive = true; inv[r][c].x = startX + c*gapX; inv[r][c].y = startY + r*gapY; }
+        dir = 1;
+        stepInterval = max(120, stepInterval - 80);
+      } else {
+        stepInterval = max(120, 600 - ( (16-remaining) * 30 ));
       }
     }
-
-    for (int i = 0; i < 3; i++) {
-      if (enemies[i].active) {
-        enemies[i].y += 1;
-        if (enemies[i].y > 64) {
-          enemies[i].active = false;
-          health--;
+    if (now - lastEnemyShoot > enemyShootInterval) {
+      int shooterCol = random(0, cols);
+      int shooterRow = -1;
+      for (int r=rows-1;r>=0;r--) if (inv[r][shooterCol].alive) { shooterRow = r; break;}
+      if (shooterRow>=0) {
+        for (int i=0;i<maxEB;i++) if (!ebullets[i].a) { ebullets[i].a = true; ebullets[i].x = inv[shooterRow][shooterCol].x + 4; ebullets[i].y = inv[shooterRow][shooterCol].y + 6; break; }
+      }
+      lastEnemyShoot = now;
+      enemyShootInterval = max(300, 800 - (score/10));
+    }
+    if (!ufoActive && now - lastUfo > ufoInterval) { ufoActive = true; ufoX = -30; lastUfo = now; }
+    if (ufoActive) { ufoX += 2; if (ufoX > SCREEN_WIDTH+10) { ufoActive = false; ufoX = -30; lastUfo = now; } }
+    for (int i=0;i<maxPB;i++) if (pbullets[i].a) {
+      pbullets[i].y -= 6;
+      if (pbullets[i].y < 0) pbullets[i].a = false;
+    }
+    for (int i=0;i<maxEB;i++) if (ebullets[i].a) {
+      ebullets[i].y += 4;
+      if (ebullets[i].y > SCREEN_HEIGHT) ebullets[i].a = false;
+    }
+    for (int i=0;i<maxPB;i++) if (pbullets[i].a) {
+      for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) {
+        if (pbullets[i].x >= inv[r][c].x-1 && pbullets[i].x <= inv[r][c].x+9 && pbullets[i].y >= inv[r][c].y-1 && pbullets[i].y <= inv[r][c].y+6) {
+          inv[r][c].alive = false;
+          pbullets[i].a = false;
+          score += 10 + (rows - r)*5;
+        }
+      }
+      if (ufoActive && pbullets[i].a) {
+        if (pbullets[i].x >= ufoX && pbullets[i].x <= ufoX+20 && pbullets[i].y >= ufoY && pbullets[i].y <= ufoY+8) {
+          score += random(50,201);
+          pbullets[i].a = false;
+          ufoActive = false;
+          ufoX = -30;
+          lastUfo = now;
         }
       }
     }
-
-    if (now - lastSpawn > 2500) {
-      for (int i = 0; i < 3; i++) {
-        if (!enemies[i].active) {
-          enemies[i].x = random(10, 118);
-          enemies[i].y = 5;
-          enemies[i].active = true;
-          lastSpawn = now;
-          break;
+    for (int i=0;i<maxEB;i++) if (ebullets[i].a) {
+      if (ebullets[i].x >= playerX && ebullets[i].x <= playerX+playerW && ebullets[i].y >= playerY && ebullets[i].y <= playerY+playerH) {
+        ebullets[i].a = false;
+        lives--;
+        if (lives<=0) {
+          display.fillScreen(colourBG);
+          display.setTextSize(2);
+          display.setCursor(18,18);
+          display.print("GAME OVER");
+          display.setTextSize(1);
+          display.setCursor(34,44);
+          display.print("Score:");
+          display.print(score);
+          display.display();
+          while(!a_button_is_pressed()) delay(50);
+          return;
         }
       }
     }
-
-    for (int b = 0; b < 8; b++) {
-      if (bullets[b].active) {
-        for (int e = 0; e < 3; e++) {
-          if (enemies[e].active) {
-            if (bullets[b].x >= enemies[e].x - 2 && bullets[b].x <= enemies[e].x + 6 &&
-                bullets[b].y >= enemies[e].y - 2 && bullets[b].y <= enemies[e].y + 6) {
-              bullets[b].active = false;
-              enemies[e].active = false;
-              score += 10;
-            }
-          }
-        }
+    for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) {
+      if (inv[r][c].y + 6 >= playerY) {
+        display.fillScreen(colourBG);
+        display.setTextSize(2);
+        display.setCursor(8,18);
+        display.print("INVADERS WIN");
+        display.setTextSize(1);
+        display.setCursor(28,44);
+        display.print("Score:");
+        display.print(score);
+        display.display();
+        while(!a_button_is_pressed()) delay(50);
+        return;
       }
     }
-
-    for (int i = 0; i < 3; i++) {
-      if (enemies[i].active) {
-        if (playerX >= enemies[i].x - 4 && playerX <= enemies[i].x + 6 &&
-            playerY >= enemies[i].y - 4 && playerY <= enemies[i].y + 8) {
-          enemies[i].active = false;
-          health--;
-        }
-      }
+    display.fillScreen(colourBG);
+    for (int r=0;r<rows;r++) for (int c=0;c<cols;c++) if (inv[r][c].alive) {
+      uint16_t col = (r==0?INV1:(r==1?INV2:(r==2?INV3:INV4)));
+      if (inv[r][c].frame) display.fillRect(inv[r][c].x, inv[r][c].y, 8, 6, col);
+      else { display.fillRect(inv[r][c].x+1, inv[r][c].y, 6, 6, col); display.drawPixel(inv[r][c].x+4, inv[r][c].y-1, col); }
     }
-
-    display.fillScreen(ST77XX_BLACK);
-    
-    for (int dx = 0; dx < 4; dx++) {
-      for (int dy = 0; dy < 6; dy++) {
-        display.drawPixel(playerX + dx, playerY + dy, 1);
-      }
-    }
-
-    for (int i = 0; i < 8; i++) {
-      if (bullets[i].active) {
-        display.drawPixel(bullets[i].x, bullets[i].y, 1);
-        display.drawPixel(bullets[i].x + 1, bullets[i].y, 1);
-      }
-    }
-
-    for (int i = 0; i < 3; i++) {
-      if (enemies[i].active) {
-        for (int dx = 0; dx < 4; dx++) {
-          for (int dy = 0; dy < 4; dy++) {
-            display.drawPixel(enemies[i].x + dx, enemies[i].y + dy, 1);
-          }
-        }
-      }
-    }
-
+    if (ufoActive) display.fillRect(ufoX, ufoY, 20, 8, UFO_COL);
+    for (int i=0;i<maxPB;i++) if (pbullets[i].a) display.fillRect(pbullets[i].x, pbullets[i].y, 2, 4, BUL_COL);
+    for (int i=0;i<maxEB;i++) if (ebullets[i].a) display.fillRect(ebullets[i].x, ebullets[i].y, 2, 4, INV2);
+    display.fillRect(playerX, playerY, playerW, playerH, RED);
+    display.fillRect(playerX+4, playerY-3, 4, 3, YELLOW);
     display.setTextSize(1);
-    display.setTextColor(ST77XX_WHITE);
-    display.setCursor(0, 0);
+    display.setCursor(2,1);
     display.print("S:");
     display.print(score);
-    display.setCursor(100, 0);
-    display.print("H:");
-    display.print(health);
-    
+    display.setCursor(70,1);
+    display.print("L:");
+    display.print(lives);
     display.display();
-    delay(30);
-  }
-
-  display.fillScreen(ST77XX_BLACK);
-  display.setTextSize(2);
-  display.setCursor(10, 0);
-  display.print("Game Over");
-  display.setTextSize(1);
-  display.setCursor(20, 40);
-  display.print("Score: ");
-  display.print(score);
-  display.display();
-  while (!a_button_is_pressed()) {
-    delay(50);
+    delay(25);
   }
 }
 
@@ -377,10 +272,10 @@ void snake(void) {
       
       lastMove = now;
       
-      if (snake[0].x < 0) snake[0].x = 128;
-      if (snake[0].x > 128) snake[0].x = 0;
-      if (snake[0].y < 0) snake[0].y = 64;
-      if (snake[0].y > 64) snake[0].y = 0;
+      if (snake[0].x < 0) snake[0].x = SCREEN_WIDTH;
+      if (snake[0].x > SCREEN_WIDTH) snake[0].x = 0;
+      if (snake[0].y < 0) snake[0].y = SCREEN_HEIGHT;
+      if (snake[0].y > SCREEN_HEIGHT) snake[0].y = 0;
       
       for (int i = 1; i < snakeLength; i++) {
         if (snake[0].x == snake[i].x && snake[0].y == snake[i].y) {
@@ -397,13 +292,13 @@ void snake(void) {
       }
     }
     
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     
     for (int i = 0; i < snakeLength; i++) {
-      display.fillRect(snake[i].x, snake[i].y, 3, 3, ST77XX_WHITE);
+      display.fillRect(snake[i].x, snake[i].y, 3, 3, YELLOW);
     }
     
-    display.fillRect(foodX, foodY, 3, 3, ST77XX_WHITE);
+    display.fillRect(foodX, foodY, 3, 3, RED);
     
     display.setTextSize(1);
     display.setCursor(0, 0);
@@ -417,7 +312,7 @@ void snake(void) {
     delay(30);
   }
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(2);
   display.setCursor(20, 20);
   display.print("Game Over");
@@ -429,107 +324,327 @@ void snake(void) {
   while(!a_button_is_pressed()){}
 }
 
-void flappyBird(void) {
-  int birdY = 30;
-  int birdVelocity = 0;
-  const int gravity = 1;
-  const int flapPower = -3;
+void carRacer() {
+  int w = display.width();
+  int h = display.height();
+
+  uint16_t COL_ROAD = display.color565(40, 40, 40);
+  uint16_t COL_BG = display.color565(6, 18, 30);
+  uint16_t COL_LINE = display.color565(250, 250, 200);
+  uint16_t COL_GRASS = display.color565(10, 90, 30);
+  uint16_t COL_PLAYER = display.color565(220, 40, 40);
+  uint16_t COL_ENEMY = display.color565(40, 160, 220);
+  uint16_t COL_SHIELD = display.color565(120, 200, 255);
+  uint16_t COL_PART = display.color565(255, 200, 60);
+
+  auto clampf = [&](float v, float a, float b)->float { if (v < a) return a; if (v > b) return b; return v; };
+
+  // monochrome 16x16 car bitmap (rows: 16, each row 2 bytes MSB first)
+  const uint8_t playerCarBmp[32] = {
+    0x00,0x00,
+    0x06,0x00,
+    0x0F,0x00,
+    0x1F,0x80,
+    0x3F,0xC0,
+    0x7F,0xE0,
+    0xFF,0xF0,
+    0xFF,0xF0,
+    0xFF,0xF0,
+    0x7F,0xE0,
+    0x3F,0xC0,
+    0x1F,0x80,
+    0x0E,0x00,
+    0x0E,0x00,
+    0x00,0x00,
+    0x00,0x00
+  };
+
+  const uint8_t enemyCarBmp[32] = {
+    0x00,0x00,
+    0x18,0x00,
+    0x3C,0x00,
+    0x7E,0x00,
+    0xFF,0x00,
+    0xFF,0x80,
+    0xFF,0xC0,
+    0xFF,0xC0,
+    0xFF,0xC0,
+    0xFF,0x80,
+    0x7E,0x00,
+    0x3C,0x00,
+    0x18,0x00,
+    0x18,0x00,
+    0x00,0x00,
+    0x00,0x00
+  };
+
+  auto drawBitmap16 = [&](int sx, int sy, const uint8_t *bmp, uint16_t col) {
+    for (int r = 0; r < 16; ++r) {
+      uint16_t mask = (bmp[r*2] << 8) | bmp[r*2+1];
+      for (int b = 0; b < 16; ++b) {
+        if (mask & (1 << (15 - b))) display.drawPixel(sx + b, sy + r, col);
+      }
+    }
+  };
+
+  const int LANES = 3;
+  int laneX[LANES];
+  int laneCenter = w / 2;
+  int laneSpacing = min(28, w/8);
+  for (int i = 0; i < LANES; ++i) laneX[i] = laneCenter + (i - (LANES/2)) * laneSpacing - 8;
+
+  int playerLane = LANES/2;
+  int playerY = h - 28;
+  int playerW = 16, playerH = 16;
+  int playerX = laneX[playerLane];
+
+  float speed = 0.0f; // player speed 0..1 (affects scroll)
+  const float MAX_SPEED = 1.6f;
+  const float acc = 0.8f;
+  const float dec = 1.2f;
+
+  struct Ob { bool active; int lane; float y; int type; float speed; bool isPower; };
+  const int MAX_OBS = 12;
+  Ob obs[MAX_OBS];
+  for (int i=0;i<MAX_OBS;i++) obs[i].active = false;
+
+  struct Part { int x,y; int life; uint16_t col; };
+  const int MAX_PART = 40;
+  Part parts[MAX_PART]; for (int i=0;i<MAX_PART;i++) parts[i].life = 0;
+
   int score = 0;
-  bool gameOver = false;
-  
-  struct Pipe { int x; int gap; int gapSize; bool passed; };
-  Pipe pipes[4];
-  for (int i = 0; i < 4; i++) {
-    pipes[i].x = SCREEN_WIDTH + i * 45;
-    pipes[i].gapSize = 30;
-    pipes[i].gap = random(25, 35);
-    pipes[i].passed = false;
-  }
-  
-  int pipeSpeed = 2;
-  unsigned long lastFlap = 0;
-  
-  while (!gameOver) {
-    if (button_is_pressed(btn4, false) || button_is_pressed(btn2, false) || button_is_pressed(btn1, false)) {
-      birdVelocity = flapPower;
-      lastFlap = millis();
+  int coins = 0;
+  int lives = 3;
+  bool shield = false;
+  unsigned long shieldTill = 0;
+  unsigned long lastSpawn = millis();
+  unsigned long lastTime = millis();
+  int baseScroll = 60; // pixels per second at speed=1
+  int spawnInterval = 900; // ms
+  int difficulty = 0;
+  int combo = 0;
+  unsigned long comboTimer = 0;
+
+  randomSeed((unsigned long)millis());
+
+  auto emitPart = [&](int x, int y, uint16_t c, int life){
+    for (int i=0;i<MAX_PART;i++) if (parts[i].life==0) { parts[i].x = x + random(-4,5); parts[i].y = y + random(-4,5); parts[i].col = c; parts[i].life = life; break; }
+  };
+
+  while (true) {
+    unsigned long now = millis();
+    unsigned long dt_ms = now - lastTime;
+    if (dt_ms < 20) { delay(20 - dt_ms); now = millis(); dt_ms = now - lastTime; }
+    float dt = dt_ms / 1000.0f;
+    lastTime = now;
+
+    if (button_is_pressed(btn5, true)) return;
+
+    bool left = button_is_pressed(btn1);
+    bool right = button_is_pressed(btn3);
+    bool accel = button_is_pressed(btn2);
+    bool brake = button_is_pressed(btn6);
+    bool usePower = button_is_pressed(btn4, true);
+    bool dropPower = button_is_pressed(btn8, true);
+
+    if (left && !right) {
+      playerLane = max(0, playerLane - 1);
+      playerX = laneX[playerLane];
+      delay(120);
+    } else if (right && !left) {
+      playerLane = min(LANES-1, playerLane + 1);
+      playerX = laneX[playerLane];
+      delay(120);
     }
-    if (button_is_pressed(btn8)) return;
-    
-    birdVelocity += gravity;
-    birdY += birdVelocity;
-    
-    if (birdY < 0 || birdY > 62) gameOver = true;
-    
-    pipeSpeed = 2 + (score / 5);
-    
-    for (int i = 0; i < 4; i++) {
-      pipes[i].x -= pipeSpeed;
-      
-      if (pipes[i].x < -10) {
-        pipes[i].x = SCREEN_WIDTH + 30;
-        pipes[i].gapSize = max(14, 20 - score / 10);
-        pipes[i].gap = random(10, 40 - pipes[i].gapSize);
-        pipes[i].passed = false;
-      }
-      
-      if (pipes[i].x == 50 && !pipes[i].passed) {
-        score++;
-        pipes[i].passed = true;
-      }
+
+    if (accel) speed += acc * dt;
+    if (brake) speed -= dec * dt;
+    speed = clampf(speed, 0.0f, MAX_SPEED);
+
+    // use power: if on powerup (shield) activate shield; if coin collect later
+    if (usePower) {
+      if (!shield && coins >= 5) { shield = true; shieldTill = now + 6000; coins -= 5; }
     }
-    
-    for (int i = 0; i < 4; i++) {
-      if (pipes[i].x > -5 && pipes[i].x < SCREEN_WIDTH) {
-        if (50 > pipes[i].x - 3 && 50 < pipes[i].x + 8) {
-          if (birdY < pipes[i].gap || birdY + 4 > pipes[i].gap + pipes[i].gapSize) {
-            gameOver = true;
+    if (dropPower) {
+      // instant nitro: small speed burst consuming coins if available
+      if (coins >= 3) { speed = min(MAX_SPEED*1.1f, speed + 0.9f); coins -= 3; }
+    }
+
+    if (shield && (int)(now - shieldTill) > 0) shield = false;
+
+    // spawn obstacles/powerups
+    if (now - lastSpawn > (unsigned long)max(300, spawnInterval - difficulty*40)) {
+      lastSpawn = now;
+      for (int i=0;i<MAX_OBS;i++) if (!obs[i].active) {
+        obs[i].active = true;
+        obs[i].lane = random(0, LANES);
+        obs[i].y = -random(16,60);
+        int r = random(0,100);
+        if (r < 10) { obs[i].type = 2; obs[i].isPower = true; } // shield powerup
+        else if (r < 28) { obs[i].type = 1; obs[i].isPower = true; } // coin
+        else { obs[i].type = 0; obs[i].isPower = false; } // obstacle car
+        obs[i].speed = 0.6f + random(0,60)/100.0f + difficulty*0.02f;
+        break;
+      }
+      difficulty = min(12, difficulty + 1);
+    }
+
+    // scroll obstacles downward relative to player's speed
+    float scroll = (baseScroll * (0.6f + speed)) * dt;
+    for (int i=0;i<MAX_OBS;i++) if (obs[i].active) {
+      obs[i].y += obs[i].speed * scroll;
+      // collision
+      int ox = laneX[obs[i].lane];
+      int oy = (int)obs[i].y;
+      if (oy > h + 20) { obs[i].active = false; continue; }
+      // if overlaps player's lane and y
+      if (abs(oy - playerY) < 14 && obs[i].lane == playerLane && obs[i].y > playerY - 18) {
+        if (obs[i].isPower) {
+          // powerups picked
+          if (obs[i].type == 1) { coins++; score += 10; combo++; comboTimer = now; emitPart(playerX+8, playerY+4, COL_PART, 18); }
+          if (obs[i].type == 2) { shield = true; shieldTill = now + 7000; emitPart(playerX+8, playerY+4, COL_SHIELD, 26); }
+          obs[i].active = false;
+        } else {
+          // obstacle collision
+          if (shield) {
+            shield = false;
+            obs[i].active = false;
+            emitPart(playerX+8, playerY+4, COL_SHIELD, 24);
+            score += 25;
+          } else {
+            // crash sequence
+            lives--;
+            for (int p=0;p<14;p++) emitPart(playerX + random(-8,9), playerY + random(-8,9), display.color565(255,80,60), 18);
+            speed *= 0.3f;
+            obs[i].active = false;
+            combo = 0;
+            if (lives <= 0) {
+              display.fillScreen(display.color565(30,6,6));
+              display.setTextSize(2);
+              display.setCursor((w/2)-36, (h/2)-10);
+              display.print("CRASH!");
+              display.setTextSize(1);
+              display.setCursor((w/2)-36, (h/2)+14);
+              display.print("SCORE:");
+              display.print(score);
+              display.display();
+              while (!a_button_is_pressed()) delay(50);
+              return;
+            }
           }
         }
       }
     }
-    
-    display.fillScreen(ST77XX_BLACK);
-    display.drawLine(0, 0, SCREEN_WIDTH, 0, ST77XX_WHITE);
-    display.drawLine(0, 9, SCREEN_WIDTH, 9, ST77XX_WHITE);
-    display.drawLine(0, 63, SCREEN_WIDTH, 63, ST77XX_WHITE);
-    
-    display.fillRect(50, birdY, 4, 4, ST77XX_WHITE);
-    display.drawPixel(50 + 3, birdY + 1, ST77XX_WHITE);
-    
-    for (int i = 0; i < 4; i++) {
-      if (pipes[i].x > -5 && pipes[i].x < SCREEN_WIDTH) {
-        display.fillRect(pipes[i].x, 10, 6, pipes[i].gap, ST77XX_WHITE);
-        display.fillRect(pipes[i].x, pipes[i].gap + pipes[i].gapSize, 6, 53 - pipes[i].gap - pipes[i].gapSize, ST77XX_WHITE);
+
+    // update particles
+    for (int i=0;i<MAX_PART;i++) if (parts[i].life>0) {
+      parts[i].life--;
+      parts[i].y += 1;
+    }
+
+    // scoring for surviving
+    score += (int)(speed * 8 * dt_ms / 20);
+    if (combo > 0 && now - comboTimer > 2000) combo = 0;
+
+    // draw scene
+    display.fillScreen(COL_BG);
+
+    // roadside grass
+    display.fillRect(0, 0, (w - laneSpacing*2)/2, h, COL_GRASS);
+    display.fillRect(w - (w - laneSpacing*2)/2, 0, (w - laneSpacing*2)/2, h, COL_GRASS);
+
+    // road - center rectangle
+    int roadW = laneSpacing * LANES + 48;
+    int rx = (w - roadW) / 2;
+    display.fillRect(rx, 0, roadW, h, COL_ROAD);
+
+    // lane divider lines (dashed)
+    for (int l=1; l<LANES; ++l) {
+      int lx = rx + l * (roadW / LANES);
+      for (int yline = -((int)(now/8)%20); yline < h; yline += 28) {
+        display.fillRect(lx - 2, yline + 8, 4, 14, display.color565(220,220,180));
       }
     }
-    
+
+    // moving roadside posts to visualize speed
+    for (int i=0;i<12;i++) {
+      int yy = ((int)(now/6) + i*48) % (h + 48) - 48;
+      display.fillRect(rx - 6, yy, 4, 12, display.color565(180,180,180));
+      display.fillRect(rx + roadW + 2, yy, 4, 12, display.color565(180,180,180));
+    }
+
+    // draw obstacles/enemies
+    for (int i=0;i<MAX_OBS;i++) if (obs[i].active) {
+      int ox = laneX[obs[i].lane];
+      int oy = (int)obs[i].y;
+      if (obs[i].isPower) {
+        if (obs[i].type == 1) {
+          // coin
+          display.fillCircle(ox+8, oy+6, 4, display.color565(255,215,0));
+          display.drawCircle(ox+8, oy+6, 4, display.color565(200,160,0));
+        } else if (obs[i].type == 2) {
+          // shield box
+          display.drawRect(ox+2, oy+2, 12, 12, COL_SHIELD);
+          display.fillRect(ox+5, oy+5, 6, 6, COL_SHIELD);
+        }
+      } else {
+        // enemy car (bitmap)
+        drawBitmap16(ox, oy, enemyCarBmp, COL_ENEMY);
+        // headlights
+        display.fillRect(ox+2, oy+12, 3, 2, display.color565(255,255,200));
+        display.fillRect(ox+11, oy+12, 3, 2, display.color565(255,255,200));
+      }
+    }
+
+    // draw player car (improved)
+    int px = playerX;
+    int py = playerY;
+    drawBitmap16(px, py, playerCarBmp, COL_PLAYER);
+    // windows
+    display.fillRect(px+4, py+4, 8, 4, display.color565(40,40,80));
+    // exhaust when accelerating
+    if (accel) {
+      emitPart(px+8, py+18, display.color565(255,180,60), 8);
+    }
+    // shield ring
+    if (shield) {
+      display.drawCircle(px+8, py+8, 12, COL_SHIELD);
+    }
+
+    // draw particles
+    for (int i=0;i<MAX_PART;i++) if (parts[i].life>0) {
+      display.drawPixel(parts[i].x, parts[i].y, parts[i].col);
+    }
+
+    // HUD
     display.setTextSize(1);
-    display.setCursor(2, 1);
-    display.print("Scr: ");
+    display.setCursor(2,1);
+    display.print("S:");
     display.print(score);
-    display.setCursor(80, 1);
-    display.print("Spd: ");
-    display.print(pipeSpeed);
-    
+    display.setCursor(2,12);
+    display.print("C:");
+    display.print(coins);
+    display.setCursor(2,22);
+    display.print("L:");
+    display.print(lives);
+    display.setCursor(w-70,1);
+    display.print("SPD:");
+    display.print((int)(speed * 120));
+    display.print("km/h");
+    if (shield) {
+      display.setCursor(w-70, 12);
+      display.print("SHIELD");
+    }
+
+    // visual combo indicator
+    if (combo > 1) {
+      display.setTextSize(2);
+      display.setCursor(w/2 - 18, 8);
+      display.print("x");
+      display.print(combo);
+    }
+
     display.display();
-    delay(25);
-  }
-  
-  display.fillScreen(ST77XX_BLACK);
-  display.drawLine(0, 20, SCREEN_WIDTH, 20, ST77XX_WHITE);
-  display.drawLine(0, 45, SCREEN_WIDTH, 45, ST77XX_WHITE);
-  display.setTextSize(2);
-  display.setCursor(8, 0);
-  display.print("Crashed!");
-  display.setTextSize(1);
-  display.setCursor(20, 25);
-  display.print("Score: ");
-  display.print(score);
-  display.display();
-  
-  while (!a_button_is_pressed) {
-    delay(50);
   }
 }
 
@@ -639,16 +754,16 @@ void geometryDash(void) {
       }
     }
     
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     
-    display.drawLine(0, SCREEN_HEIGHT - 10, SCREEN_WIDTH, SCREEN_HEIGHT - 10, ST77XX_WHITE);
-    display.drawLine(0, SCREEN_HEIGHT - 9, SCREEN_WIDTH, SCREEN_HEIGHT - 9, ST77XX_WHITE);
+    display.drawLine(0, SCREEN_HEIGHT - 10, SCREEN_WIDTH, SCREEN_HEIGHT - 10, GREEN);
+    display.drawLine(0, SCREEN_HEIGHT - 9, SCREEN_WIDTH, SCREEN_HEIGHT - 9, GREEN);
     
-    display.drawLine(0, 0, SCREEN_WIDTH, 0, ST77XX_WHITE);
-    display.drawLine(0, 8, SCREEN_WIDTH, 8, ST77XX_WHITE);
+    display.drawLine(0, 0, SCREEN_WIDTH, 0, colourTEXT);
+    display.drawLine(0, 8, SCREEN_WIDTH, 8, colourTEXT);
     
-    display.fillRect(playerX, playerY, playerSize, playerSize, ST77XX_WHITE);
-    display.drawPixel(playerX + 3, playerY - 1, ST77XX_WHITE);
+    display.fillRect(playerX, playerY, playerSize, playerSize, RED);
+    display.drawPixel(playerX + 3, playerY - 1, YELLOW);
     
     for (int i = 0; i < 8; i++) {
       if (obstacles[i].active && obstacles[i].x > -10 && obstacles[i].x < SCREEN_WIDTH) {
@@ -659,29 +774,29 @@ void geometryDash(void) {
         
         if (obstacles[i].type == 0) {
           obsHeight = 5;
-          display.fillRect(obsX, obsY, obsWidth, obsHeight, ST77XX_WHITE);
+          display.fillRect(obsX, obsY, obsWidth, obsHeight, GREEN);
         } else if (obstacles[i].type == 1) {
           obsHeight = 8;
-          display.fillRect(obsX, obsY, obsWidth, obsHeight, ST77XX_WHITE);
-          display.drawPixel(obsX + 2, obsY - 1, ST77XX_WHITE);
+          display.fillRect(obsX, obsY, obsWidth, obsHeight, GREEN);
+          display.drawPixel(obsX + 2, obsY - 1, BROWN);
         } else if (obstacles[i].type == 2) {
           obsHeight = 11;
-          display.fillRect(obsX, obsY, obsWidth, obsHeight, ST77XX_WHITE);
-          display.drawPixel(obsX + 2, obsY - 1, ST77XX_WHITE);
-          display.drawPixel(obsX + 2, obsY - 2, ST77XX_WHITE);
+          display.fillRect(obsX, obsY, obsWidth, obsHeight, GREEN);
+          display.drawPixel(obsX + 2, obsY - 1, BROWN);
+          display.drawPixel(obsX + 2, obsY - 2, BROWN);
         } else if (obstacles[i].type == 3) {
           obsHeight = 6;
           obsY = groundLevel - 8;
-          display.fillRect(obsX, obsY, obsWidth, obsHeight, ST77XX_WHITE);
-          display.drawPixel(obsX + 1, obsY - 1, ST77XX_WHITE);
-          display.drawPixel(obsX + 3, obsY - 1, ST77XX_WHITE);
+          display.fillRect(obsX, obsY, obsWidth, obsHeight, GREEN);
+          display.drawPixel(obsX + 1, obsY - 1, BROWN);
+          display.drawPixel(obsX + 3, obsY - 1, BROWN);
         } else {
           obsHeight = 4;
           obsY = groundLevel - 12;
-          display.fillRect(obsX, obsY, obsWidth, obsHeight, ST77XX_WHITE);
-          display.drawPixel(obsX + 1, obsY - 1, ST77XX_WHITE);
-          display.drawPixel(obsX + 3, obsY - 1, ST77XX_WHITE);
-          display.drawPixel(obsX + 2, obsY - 2, ST77XX_WHITE);
+          display.fillRect(obsX, obsY, obsWidth, obsHeight, GREEN);
+          display.drawPixel(obsX + 1, obsY - 1, BROWN);
+          display.drawPixel(obsX + 3, obsY - 1, BROWN);
+          display.drawPixel(obsX + 2, obsY - 2, BROWN);
         }
       }
     }
@@ -700,9 +815,9 @@ void geometryDash(void) {
   
   unsigned long finalTime = (millis() - gameStartTime) / 1000;
   
-  display.fillScreen(ST77XX_BLACK);
-  display.drawLine(0, 20, SCREEN_WIDTH, 20, ST77XX_WHITE);
-  display.drawLine(0, 45, SCREEN_WIDTH, 45, ST77XX_WHITE);
+  display.fillScreen(colourBG);
+  display.drawLine(0, 20, SCREEN_WIDTH, 20, colourTEXT);
+  display.drawLine(0, 45, SCREEN_WIDTH, 45, colourTEXT);
   
   display.setTextSize(2);
   display.setCursor(8, 0);
@@ -729,449 +844,244 @@ void geometryDash(void) {
   }
 }
 
-void flying3D() {
-  const int horizonY = 14;
-  const int horizonX = 64;
-  const int shipSize = 5;
-  const int minX = 8, maxX = 120, minY = 13, maxY = 60;
-  const int num_coins = 4;
-  float tunnel_length = 2.8f;
+void flightSim() {
+  int w = display.width();
+  int h = display.height();
 
-  const int coinMinX = 10, coinMaxX = 118;
-  const int coinMinY = 14, coinMaxY = 60;
+  const float g = 9.81f;
+  const float rho = 1.225f;
+  const float S = 16.2f;
+  const float mass = 1200.0f;
+  const float maxThrust = 8000.0f;
+  const float deg2rad = 3.14159265f / 180.0f;
+  const float rad2deg = 180.0f / 3.14159265f;
 
-  float shipX = 64;
-  float shipY = 50;
+  float x = 0.0f;
+  float y = 0.0f;
+  float alt = 0.0f;
+  float V = 0.0f;
+  float vz = 0.0f;
+  float heading = 0.0f;
+  float pitch = 0.0f;
+  float roll = 0.0f;
+  float throttle = 0.0f;
+  bool onGround = true;
 
-  float shipSpeed = 0.045f;
-  int score = 0;
+  const float CL0 = 0.25f;
+  const float CLalpha = 5.0f;
+  const float Cd0 = 0.02f;
+  const float k = 0.045f;
 
-  struct Coin {
-    float z;
-    int x, y;
-    bool active;
+  unsigned long last = millis();
+  const unsigned long FRAME_MS = 40;
+
+  auto clampf = [&](float v, float a, float b)->float { if (v < a) return a; if (v > b) return b; return v; };
+  auto rotate = [&](int cx, int cy, float ang, int x0, int y0, int &rx, int &ry){
+    float s = sinf(ang), c = cosf(ang);
+    float dx = x0 - cx, dy = y0 - cy;
+    rx = cx + (int)(dx * c - dy * s);
+    ry = cy + (int)(dx * s + dy * c);
   };
 
-  Coin coins[num_coins];
-  for (int i = 0; i < num_coins; ++i) {
-    coins[i].z = 1.1f + i * (tunnel_length / num_coins);
-    coins[i].x = random(coinMinX, coinMaxX);
-    coins[i].y = random(coinMinY, coinMaxY);
-    coins[i].active = true;
-  }
+  const int runwayCenterX = w/2;
+  const float runwayLength = 3000.0f;
+
+  V = 0.0f;
+  alt = 0.0f;
+  onGround = true;
+  throttle = 0.0f;
+  pitch = 0.0f;
+  roll = 0.0f;
+  heading = 0.0f;
 
   while (true) {
-    // Controls
-    if (button_is_pressed(btn1, false) && shipX > minX)    shipX -= 2;
-    if (button_is_pressed(btn3, false) && shipX < maxX)    shipX += 2;
-    if (button_is_pressed(btn2, false) && shipY > minY)    shipY -= 2;
-    if (button_is_pressed(btn6, false) && shipY < maxY)    shipY += 2;
-    if (button_is_pressed(btn8)) return;
+    unsigned long now = millis();
+    unsigned long dt_ms = now - last;
+    if (dt_ms < FRAME_MS) { delay(FRAME_MS - dt_ms); now = millis(); dt_ms = now - last; }
+    last = now;
+    float dt = dt_ms / 1000.0f;
 
-    for (int i = 0; i < num_coins; ++i) {
-      if (!coins[i].active) continue;
-      coins[i].z -= shipSpeed;
-      if (coins[i].z < 0.13f) {
-        coins[i].z = tunnel_length;
-        coins[i].x = random(coinMinX, coinMaxX);
-        coins[i].y = random(coinMinY, coinMaxY);
+    if (button_is_pressed(btn5, true)) return;
+
+    bool ctl_left = button_is_pressed(btn1, false);
+    bool ctl_right = button_is_pressed(btn3, false);
+    bool ctl_up = button_is_pressed(btn2, false);
+    bool ctl_down = button_is_pressed(btn6, false);
+
+    if (button_is_pressed(btn4, true)) { throttle = clampf(throttle + 0.10f, 0.0f, 1.0f); }
+    if (button_is_pressed(btn8, true)) { throttle = clampf(throttle - 0.10f, 0.0f, 1.0f); }
+
+    if (ctl_left) roll -= 30.0f * dt; else if (ctl_right) roll += 30.0f * dt; else roll *= 0.985f;
+    if (ctl_up) pitch += 15.0f * dt; else if (ctl_down) pitch -= 15.0f * dt; else pitch *= 0.995f;
+
+    roll = clampf(roll, -45.0f, 45.0f);
+    pitch = clampf(pitch, -12.0f, 18.0f);
+
+    float Thrust = throttle * maxThrust;
+    float flightPathDeg = (V > 0.1f) ? rad2deg * atan2f(vz, V) : 0.0f;
+    float alphaDeg = pitch - flightPathDeg;
+    float alpha = alphaDeg * deg2rad;
+
+    float CL = CL0 + CLalpha * alpha;
+    if (alphaDeg > 16.0f) CL *= 0.55f;
+    if (alphaDeg < -10.0f) CL *= 0.7f;
+
+    float dynamicPressure = 0.5f * rho * V * V;
+    float Lift = dynamicPressure * S * CL;
+    float Cd = Cd0 + k * CL * CL;
+    float Drag = dynamicPressure * S * Cd;
+
+    float ax = (Thrust - Drag) / mass;
+    float az = (Lift - mass * g) / mass;
+
+    if (onGround) {
+      float rollingFriction = 0.03f * mass * g;
+      float frictionAcc = rollingFriction / mass;
+      ax -= (V > 0.5f) ? frictionAcc * (V / (V + 5.0f)) : 0.0f;
+      if (Lift < mass * g * 0.02f) az = 0.0f;
+    }
+
+    V += ax * dt;
+    if (V < 0.0f) V = 0.0f;
+    vz += az * dt;
+    alt += vz * dt;
+
+    float rollRad = roll * deg2rad;
+    float turnRate = 0.0f;
+    if (V > 1.0f) turnRate = g * tanf(rollRad) / V;
+    heading += turnRate * dt * rad2deg;
+    while (heading >= 360.0f) heading -= 360.0f;
+    while (heading < 0.0f) heading += 360.0f;
+
+    x += V * cosf(heading * deg2rad) * dt;
+    y += V * sinf(heading * deg2rad) * dt;
+
+    if (alt <= 0.01f) {
+      if (!onGround) { }
+      onGround = true;
+      alt = 0.0f;
+      vz = 0.0f;
+      float Vr = sqrtf((2.0f * mass * g) / (rho * S * (CL0 + CLalpha * 5.0f * deg2rad)));
+      if (Lift > mass * g && pitch > 5.0f && V > 0.8f * Vr) {
+        onGround = false;
+        alt = 0.6f;
+        vz = 1.0f;
+      } else {
+        V *= 0.999f;
+      }
+    } else {
+      onGround = false;
+    }
+
+    bool stalled = (alphaDeg > 18.0f && V < 25.0f);
+
+    display.fillScreen(display.color565(12, 18, 36));
+
+    int horizonY = h/3 - (int)(pitch * 3.0f);
+    float ang = -roll * deg2rad;
+    int cx = w/2;
+    int cy = horizonY;
+
+    for (int yy = 0; yy < h; yy += 6) {
+      int shade = 40 + (yy < horizonY ? (horizonY - yy)/3 : 0);
+      uint16_t col = (yy < horizonY) ? display.color565(30, clampf(shade,80,220), 240) : display.color565(20, clampf(40 + (yy - horizonY)/6, 30, 120), 30);
+      display.drawFastHLine(0, yy, w, col);
+    }
+
+    for (int a = -20; a <= 20; a += 10) {
+      float angLine = ang;
+      float pitchOffset = (a - pitch) * 3.0f;
+      int lx = -w, ly = (int)(cy + pitchOffset);
+      int rx = w*2, ry = ly;
+      int rx1, ry1, rx2, ry2;
+      rotate(cx, cy, angLine, lx, ly, rx1, ry1);
+      rotate(cx, cy, angLine, rx, ry, rx2, ry2);
+      display.drawLine(rx1, ry1, rx2, ry2, display.color565(220,220,200));
+      char buf[8];
+      sprintf(buf, "%+d", a);
+      display.setTextSize(1);
+      display.setCursor(clampf((float)(rx2+2), 0, w-20), clampf((float)ry2-3, 0, h-8));
+      display.print(buf);
+    }
+
+    int vanishY = cy;
+    int topHalf = clampf(6.0f + 600.0f / (10.0f + alt*0.2f), 6.0f, (float)(w/4));
+    int botHalf = w/5;
+    for (int i = 0; i < 30; i++) {
+      float t = i / 30.0f;
+      int yline = vanishY + (int)(t * (h - vanishY - 12));
+      float half = topHalf * (1.0f - t) + botHalf * t;
+      int lx = cx - (int)(half * (1.0f + 0.15f * sinf(t * 3.1415f + ang)));
+      int rx = cx + (int)(half * (1.0f - 0.15f * sinf(t * 3.1415f + ang)));
+      int rxl, ryl, rxr, ryr;
+      rotate(cx, vanishY, ang, lx, yline, rxl, ryl);
+      rotate(cx, vanishY, ang, rx, yline, rxr, ryr);
+      display.drawLine(rxl, ryl, rxr, ryr, display.color565(80,80,80));
+      if ((i % 5) == 0) display.fillRect((rxl+rxr)/2 - 2, ryl - 2, 4, 6, display.color565(255,255,200));
+    }
+
+    int shipX = w/2;
+    int shipY = h - 28;
+    int bodyW = 10 + (int)clampf(alt/30.0f, 0, 8);
+    int bodyH = 10;
+    int noseY = shipY - (int)(pitch * 0.8f);
+
+    int lwx = shipX - 20 - (int)(alt/20.0f);
+    int rwx = shipX + 20 + (int)(alt/20.0f);
+    int wingY = shipY + 2 - (int)(pitch * 0.4f);
+
+    int lxr, lyr, rxr, ryr;
+    rotate(shipX, shipY, -roll * deg2rad * 0.6f, lwx, wingY, lxr, lyr);
+    rotate(shipX, shipY, -roll * deg2rad * 0.6f, rwx, wingY, rxr, ryr);
+
+    display.fillTriangle(lxr, lyr, rxr, ryr, shipX, noseY, display.color565(200,200,230));
+    display.fillRect(shipX - bodyW/2, noseY, bodyW, bodyH, display.color565(180,180,230));
+    display.fillRect(shipX - 2, noseY - 8, 4, 6, display.color565(220,220,255));
+    display.drawLine(shipX - 2, noseY - 6, shipX + 2, noseY - 6, display.color565(120,120,255));
+    display.fillRect(shipX - 2, shipY + 6, bodyW, 3, display.color565(120,120,120));
+
+    if (alt < 40.0f) {
+      int shadowX = cx;
+      int shadowY = h - 32 - (int)(alt * 0.3f);
+      display.fillRect(shadowX - 6, shadowY, 12, 4, display.color565(20,20,20));
+    }
+
+    if (onGround) {
+      display.setTextSize(1);
+      display.setCursor(w/2 - 68, h - 46);
+      display.print("ON RUNWAY");
+    } else {
+      if (stalled) {
+        display.setTextSize(2);
+        display.setCursor(w/2 - 28, 6);
+        display.print("STALL");
       }
     }
-
-    for (int i = 0; i < num_coins; ++i) {
-      if (!coins[i].active) continue;
-      if (coins[i].z < 0.38f && coins[i].z > 0.13f) {
-        float scale = 1.4f / coins[i].z;
-        int coin_x = horizonX + int((coins[i].x - horizonX) * scale);
-        int coin_y = horizonY + int((coins[i].y - horizonY) * scale);
-        int coin_r = 3 + int(2.0f * scale);
-
-        int dx = int(shipX) - coin_x;
-        int dy = int(shipY) - coin_y;
-        int dist2 = dx*dx + dy*dy;
-        if (dist2 < (coin_r + 7)*(coin_r + 7)) {
-          score++;
-          coins[i].z = tunnel_length;
-          coins[i].x = random(coinMinX, coinMaxX);
-          coins[i].y = random(coinMinY, coinMaxY);
-        }
-      }
-    }
-
-    if (score && (score % 20 == 0) && shipSpeed < 0.13f)
-      shipSpeed += 0.008f;
-
-    display.fillScreen(ST77XX_BLACK);
-    for (int i = -2; i <= 2; ++i)
-      display.drawLine(horizonX, horizonY, horizonX + i * 20, 63, ST77XX_WHITE);
-
-    for (int i = 0; i < num_coins; ++i) {
-      if (!coins[i].active) continue;
-      float scale = 1.4f / coins[i].z;
-      int coin_x = horizonX + int((coins[i].x - horizonX) * scale);
-      int coin_y = horizonY + int((coins[i].y - horizonY) * scale);
-      int coin_r = 3 + int(2.0f * scale);
-      display.drawCircle(coin_x, coin_y, coin_r, ST77XX_WHITE);
-      display.setCursor(coin_x - 2, coin_y - 3);
-      display.print("C");
-    }
-
-    int x0 = int(shipX), y0 = int(shipY);
-    display.fillTriangle(x0 - shipSize, y0 + shipSize + 2,
-                        x0 + shipSize, y0 + shipSize + 2,
-                        x0, y0 - shipSize + 1, ST77XX_WHITE);
-    display.drawPixel(x0, y0 - 2, ST77XX_WHITE);
 
     display.setTextSize(1);
-    display.setCursor(2, 2);  display.print("3D COINS");
-    display.setCursor(88, 2); display.print("Score:");
-    display.print(score);
+    display.setCursor(2, 2);
+    display.print("SPD:");
+    display.print((int)(V * 3.6f));
+    display.print("km/h");
+    display.setCursor(2, 12);
+    display.print("ALT:");
+    display.print((int)alt);
+    display.print("m");
+    display.setCursor(2, 22);
+    display.print("THR:");
+    display.print((int)(throttle * 100));
+    display.print("%");
+
+    display.setCursor(w - 72, 2);
+    display.print("PIT:");
+    display.print((int)pitch);
+    display.setCursor(w - 72, 12);
+    display.print("ROL:");
+    display.print((int)roll);
+    display.setCursor(w - 72, 22);
+    display.print("HDG:");
+    display.print((int)heading);
 
     display.display();
-    delay(26);
   }
 }
-
-void countdown() {
-    const int bigNums[4] = {25, 50, 75, 100};
-    const int smallNums[10] = {1,2,3,4,5,6,7,8,9,10};
-    int selectedCount = 6;
-    int numbers[6];
-    int target = 0;
-    bool readyForNewRound = true;
-
-    while (true) {
-        while (readyForNewRound) {
-            display.fillScreen(ST77XX_BLACK);
-            display.setTextSize(1);
-            display.setCursor(0, 0);
-            display.print("COUNTDOWN MATHS");
-
-            display.setCursor(0, 15);
-            display.print("Select # of numbers:");
-            display.setTextSize(2);
-            display.setCursor(54, 38);
-            display.print(selectedCount);
-
-            display.setTextSize(1);
-            display.setCursor(0, 55);
-            display.print("1/3:< >  5:Start  6:Exit");
-            display.display();
-
-            if (button_is_pressed(btn1, false) && selectedCount > 2) {
-                selectedCount--;
-                delay(180);
-            } else if (button_is_pressed(btn4, false) && selectedCount < 6) {
-                selectedCount++;
-                delay(180);
-            } else if (button_is_pressed(btn5, true)) {
-                readyForNewRound = false;
-            } else if (button_is_pressed(btn8)) {
-                return; 
-            }
-            delay(30);
-        }
-
-        int bigTaken[4] = {0,0,0,0}, smallTaken[10] = {0,0,0,0,0,0,0,0,0,0};
-        int i = 0;
-        while (i < selectedCount) {
-            if (random(0, 2)) { 
-                int idx = random(0, 10);
-                if (!smallTaken[idx]) {
-                    numbers[i++] = smallNums[idx];
-                    smallTaken[idx] = 1;
-                }
-            } else {
-                int idx = random(0, 4);
-                if (!bigTaken[idx]) {
-                    numbers[i++] = bigNums[idx];
-                    bigTaken[idx] = 1;
-                }
-            }
-        }
-        target = random(100, 1000);
-
-        while (true) {
-            display.fillScreen(ST77XX_BLACK);
-            display.setTextSize(1);
-            display.setCursor(0, 0);
-            display.print("TARGET:");
-            display.setTextSize(2);
-            display.setCursor(64, 0);
-            display.print(target);
-
-            display.setTextSize(1);
-            display.setCursor(0, 22);
-            display.print("Numbers: ");
-            for (int j = 0; j < selectedCount; j++) {
-                display.print(numbers[j]);
-                if (j != selectedCount-1) display.print(", ");
-            }
-
-            display.setCursor(0, 52);
-            display.print("1: Solve 5:New");
-            display.display();
-
-            if (button_is_pressed(btn5, true)) {
-                readyForNewRound = true;
-                break;
-            }
-            // else if (button_is_pressed(btn1)) countdownSolver();
-            if (button_is_pressed(btn8)) return;
-
-            delay(80);
-        }
-    }
-}
-/*
-int intPow(int base, int exp) {
-    int res = 1;
-    for (int i = 0; i < exp; ++i) res *= base;
-    return res;
-}
-
-// integerRoot returns the n-th root of value if exact, else -1
-int integerRoot(int value, int rootN) {
-    if (rootN <= 1 || value < 0) return -1;
-    int guess = 1;
-    while (true) {
-        int powRes = intPow(guess, rootN);
-        if (powRes == value) return guess;
-        if (powRes > value) return -1;
-        ++guess;
-    }
-    return -1;
-}
-
-bool solveCountdownRecursive(int numbers[], int numCount, int target, CountdownStep steps[], int nsteps, CountdownSolution &best, int &bestDiff) {
-    // Check if any current number is exact target
-    for (int i = 0; i < numCount; ++i) {
-        if (numbers[i] == target) {
-            if (abs(target - best.result) < bestDiff) {
-                best.result = numbers[i];
-                best.nsteps = nsteps;
-                for (int s = 0; s < nsteps; ++s) best.steps[s] = steps[s];
-                bestDiff = 0;
-            }
-            return true; // Found exact!
-        }
-    }
-    bool foundExact = false;
-
-    for (int i = 0; i < numCount; ++i) {
-        for (int j = 0; j < numCount; ++j) {
-            if (i == j) continue;
-            int a = numbers[i], b = numbers[j];
-            int remain[MAX_COUNT_NUMS];
-            int pos = 0;
-            for (int k = 0; k < numCount; ++k)
-                if (k != i && k != j)
-                    remain[pos++] = numbers[k];
-
-            // --- Try all operators ---
-            for (int opidx = 0; opidx < 6; ++opidx) {
-                int res = 0;
-                char op = 0;
-
-                // 0: +   1: -   2: *   3:/   4: ^    5: r
-                if (opidx == 0) { res = a + b; op = '+'; }
-                if (opidx == 1) { res = a - b; op = '-'; }
-                if (opidx == 2) { res = a * b; op = '*'; }
-                if (opidx == 3) {
-                    if (b == 0 || a % b != 0) continue;
-                    res = a / b; op = '/';
-                }
-                if (opidx == 4) { // POWER: a^b, only b>=1, result <= 1000000 (avoid overflow)
-                    if (b <= 1 || a==1 || a==0) continue; // Skip for degenerate powers
-                    if (b > 8 || abs(a) > 200) continue; // Avoid huge numbers
-                    res = intPow(a, b); op = '^';
-                    if (res == a || res == b || abs(res) > 1000000 || res < 0) continue;
-                }
-                if (opidx == 5) { // ROOT: a r b (b-th root of a)
-                    if (b <= 1 || a <= 0) continue;
-                    int root = integerRoot(a, b);
-                    if (root == -1 || root == a || root == b) continue;
-                    res = root; op = 'r';
-                }
-
-                // Exclude duplicate/dangerous cases
-                if ((op == '-' || op == '/' || op == '^' || op == 'r') && i < j) continue;
-
-                remain[pos] = res;
-                steps[nsteps] = CountdownStep(a, b, op, res);
-
-                int diff = abs(res - target);
-                if (diff < bestDiff) {
-                    best.result = res;
-                    best.nsteps = nsteps + 1;
-                    for (int s = 0; s <= nsteps; ++s) best.steps[s] = steps[s];
-                    bestDiff = diff;
-                }
-                if (diff == 0) {
-                    return true;
-                }
-
-                if (pos + 1 > 1)
-                  if (solveCountdownRecursive(remain, pos+1, target, steps, nsteps+1, best, bestDiff))
-                      return true;
-            }
-        }
-    }
-    return foundExact;
-}
-
-
-// Utilities for data entry
-int enterIntInput(const char *prompt, int initial, int minv, int maxv) {
-    int val = initial;
-    while (true) {
-        display.fillScreen(ST77XX_BLACK);
-        display.setTextSize(1);
-        display.setCursor(0, 8);
-        display.print(prompt);
-        display.setTextSize(2);
-        display.setCursor(40, 32);
-        display.print(val);
-        display.setTextSize(1);
-        display.setCursor(0, 56);
-        display.print("1/3: < >   5:OK   6:Exit");
-        display.display();
-
-        if (button_is_pressed(btn1, false) && val > minv) {
-            val--;
-            delay(120);
-        } else if (button_is_pressed(btn4, false) && val < maxv) {
-            val++;
-            delay(120);
-        } else if (button_is_pressed(btn5, true)) {
-            return val;
-        } else if (button_is_pressed(btn8)) {
-            return -1;
-        }
-        delay(30);
-    }
-}
-
-// ----------- Main countdown solver game -----------
-void countdownSolver() {
-    int target = 100;
-    int nCount = 6;
-    int numbers[MAX_COUNT_NUMS];
-
-    // Step 1: Target entry
-    int entry = enterIntInput("Target (100-999):", target, 100, 999);
-    if (entry == -1) return;
-    target = entry;
-
-    // Step 2: # numbers to use
-    entry = enterIntInput("# numbers (2-6):", nCount, 2, 6);
-    if (entry == -1) return;
-    nCount = entry;
-
-    // Step 3: Enter numbers
-    for (int i = 0; i < nCount; ++i) {
-        char buf[22]; sprintf(buf, "Num %d (1-100):", i+1);
-        entry = enterIntInput(buf, 10, 1, 100);
-        if (entry == -1) return;
-        numbers[i] = entry;
-    }
-
-    // Show entered data
-    while (true) {
-        display.fillScreen(ST77XX_BLACK);
-        display.setTextSize(1);
-        display.setCursor(0,0);
-        display.print("Target: "); display.print(target);
-        display.setCursor(0, 12);
-        display.print("Numbers: ");
-        for (int i = 0; i < nCount; ++i) {
-            display.print(numbers[i]);
-            if (i != nCount-1) display.print(", ");
-        }
-        display.setCursor(0, 30);
-        display.print("5:Solve   6:Exit");
-        display.display();
-
-        if (button_is_pressed(btn5, true)) break;
-        if (button_is_pressed(btn8)) return;
-        delay(60);
-    }
-
-    // Step 4: Solve!
-    CountdownStep steps[64];
-    CountdownSolution best;
-    best.result = 0; best.nsteps = 0;
-    int bestDiff = 9999999;
-    display.fillScreen(ST77XX_BLACK);
-    display.setTextSize(2);
-    display.setCursor(14, 24); display.print("SOLVING...");
-    display.display();
-
-    solveCountdownRecursive(numbers, nCount, target, steps, 0, best, bestDiff);
-
-    // Step 5: Display solution
-    int page = 0;
-    int totalPages = (best.nsteps + SOLUTION_DISPLAY_STEPS - 1) / SOLUTION_DISPLAY_STEPS;
-    if (best.nsteps == 0) totalPages = 1;
-
-    while (true) {
-        display.fillScreen(ST77XX_BLACK);
-        display.setTextSize(1);
-        display.setCursor(0,0);
-        display.print("Target: "); display.print(target);
-        display.setCursor(83, 0);
-        display.print("Best: "); display.print(best.result);
-
-        if (best.nsteps == 0) {
-            display.setCursor(0, 18);
-            display.print("No solution found.");
-        } else {
-            display.setCursor(0, 12);
-            for (int i = 0; i < SOLUTION_DISPLAY_STEPS; ++i) {
-                int idx = page * SOLUTION_DISPLAY_STEPS + i;
-                if (idx >= best.nsteps) break;
-                CountdownStep &st = best.steps[idx];
-                char line[28];
-                if (st.op == '^')
-                    sprintf(line, "%d ^ %d = %d", st.a, st.b, st.res);
-                else if (st.op == 'r')
-                    sprintf(line, "%d r %d = %d", st.a, st.b, st.res);
-                else
-                    sprintf(line, "%d %c %d = %d", st.a, st.op, st.b, st.res);
-                display.setCursor(0, 19 + 11 * i);
-                display.print(line);
-            }
-        }
-        display.setCursor(0, 58);
-        if (totalPages > 1)
-            display.print("1/3:< > 5:More  6:Exit");
-        else
-            display.print("5:Again  6:Exit");
-        display.display();
-
-        if (best.nsteps > 0 && totalPages > 1) {
-            if (button_is_pressed(btn1, false) && page > 0) {
-                page--;
-                delay(130);
-            }
-            if (button_is_pressed(btn4, false) && page < totalPages-1) {
-                page++;
-                delay(130);
-            }
-        }
-        if (button_is_pressed(btn5, true)) {
-            if (best.nsteps == 0 || totalPages == 1)
-                return countdownSolver(); // Start again
-            else if (page < totalPages-1) {
-                page++;
-            } else {
-                page = 0;
-            }
-            delay(130);
-        }
-        if (button_is_pressed(btn8))
-            return;
-        delay(60);
-    }
-}
-*/

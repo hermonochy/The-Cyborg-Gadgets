@@ -481,11 +481,11 @@ void shell(void) {
       handleSerialInput();
     } else {
       // Display mode - keep existing code
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 0);
       display.print("SHELL 5.0");
-      display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
+      display.drawLine(0, 10, SCREEN_WIDTH, 10, colourTEXT);
       
       display.setCursor(0, 20);
       display.print("Command:");
@@ -553,7 +553,7 @@ bool inputString(const char* label, char* buffer, int maxLen) {
   int charIndex = 0;
   
   while (true) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print(label);
@@ -715,7 +715,7 @@ int evaluateExpression(const char* expr) {
 }
 
 void executeCommand(const char* command) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Executing...");
@@ -800,7 +800,7 @@ void executeCommand(const char* command) {
     cmdPrint(args);
   }
   else if (strcmp(cmd, "cls") == 0) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.display();
     delay(500);
   }
@@ -829,7 +829,7 @@ void executeCommand(const char* command) {
     showHelp3();
   }
   else {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Unknown: ");
@@ -857,7 +857,7 @@ void cmdDigitalRead(const char* args) {
   int pin = 0;
   if (sscanf(args, "%d", &pin) == 1) {
     int result = digitalRead(pin);
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("digitalRead(");
@@ -887,7 +887,7 @@ void cmdAnalogRead(const char* args) {
   int pin = 0;
   if (sscanf(args, "%d", &pin) == 1) {
     int result = analogRead(pin);
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("analogRead(");
@@ -956,7 +956,7 @@ void cmdLet(const char* args) {
     int result = evaluateExpression(expr);
     setVariableValue(name, result);
     
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print(name);
@@ -1049,7 +1049,7 @@ void cmdDelay(const char* args) {
 
 void cmdMillis(const char* args) {
   unsigned long now = millis();
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("millis()");
@@ -1062,7 +1062,7 @@ void cmdMillis(const char* args) {
 
 void cmdCalc(const char* args) {
   int result = evaluateExpression(args);
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Result:");
@@ -1077,7 +1077,7 @@ void cmdRandomNum(const char* args) {
   int min = 0, max = 100;
   if (sscanf(args, "%d %d", &min, &max) >= 1) {
     int result = random(min, max + 1);
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("random(");
@@ -1096,7 +1096,7 @@ void cmdRandomNum(const char* args) {
 }
 
 void cmdPrint(const char* args) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print(">> ");
@@ -1225,7 +1225,7 @@ void cmdFor(const char* args) {
   int start = 0, end = 0, step = 1;
   
   if (sscanf(args, "%s %d %d %d", varName, &start, &end, &step) >= 3) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.setTextSize(1);
     display.setCursor(0, 0);
     display.print("Loop ");
@@ -1281,7 +1281,7 @@ void cmdWhile(const char* args) {
   strncpy(command, args + commandStart, 255);
   command[255] = '\0';
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.println("While Loop:");
@@ -1306,7 +1306,7 @@ void cmdWhile(const char* args) {
     }
     
     if (button_is_pressed(btn8)) {
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
       display.setCursor(0, 20);
       display.println("Loop interrupted!");
@@ -1318,7 +1318,7 @@ void cmdWhile(const char* args) {
     delay(100);
   }
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Loop done!");
@@ -1393,7 +1393,7 @@ void cmdIf(const char* args) {
   
   bool conditionMet = evaluateCondition(condition);
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.println("If condition:");
@@ -1416,7 +1416,7 @@ void cmdIf(const char* args) {
 }
 
 void showConditionResult(const char* condition, bool result) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.println("Condition:");
@@ -1429,7 +1429,7 @@ void showConditionResult(const char* condition, bool result) {
 }
 
 void showSuccess(const char* cmd, int val) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print(cmd);
@@ -1441,7 +1441,7 @@ void showSuccess(const char* cmd, int val) {
 }
 
 void showSuccessStr(const char* cmd, const char* val) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print(cmd);
@@ -1452,7 +1452,7 @@ void showSuccessStr(const char* cmd, const char* val) {
 }
 
 void showError(const char* usage) {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Usage:");
@@ -1468,7 +1468,7 @@ void showVariables() {
     if (variables[i].used) varCount++;
   }
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.print("Variables (");
@@ -1501,7 +1501,7 @@ void clearVariables() {
     variables[i].used = false;
   }
   
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 20);
   display.print("Variables cleared!");
@@ -1510,7 +1510,7 @@ void clearVariables() {
 }
 
 void showHelp1() {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.println("dw/dr pin [val]");
@@ -1538,7 +1538,7 @@ void showHelp1() {
 }
 
 void showHelp2() {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 0);
   display.println("var <name> <val>");
@@ -1566,7 +1566,7 @@ void showHelp2() {
 }
 
 void showHelp3() {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
   display.setCursor(0, 20);
   display.println("random <min> <max>");

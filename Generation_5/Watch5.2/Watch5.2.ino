@@ -3,6 +3,7 @@
 #include <Adafruit_GFX_Buffer.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7735.h>
+#include <MacRandomizer.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <Wire.h>
@@ -23,6 +24,7 @@
 Adafruit_GFX_Buffer<Adafruit_ST7735> display = Adafruit_GFX_Buffer<Adafruit_ST7735>(SCREEN_HEIGHT, SCREEN_WIDTH,  Adafruit_ST7735(TFT_CS, TFT_DC, TFT_RST));
 
 Preferences preferences;
+MacRandomizer macRandom;
 
 #define totalFunctions 13
 #define numSettings 4
@@ -35,7 +37,7 @@ Preferences preferences;
 const char *Functions[] = {"Outputs", "Maths", "Random", "Score", "Games", "Metronome", "Notes", "Calendar", "WiFi Menu", "WiFi Tools","Shell", "Settings", "Sleep"};
 const char *settingFuncs[] = {"Button Offset", "Fnc1 Settings", "Fnc2 Settings", "Fnc3 Settings"};
 
-const byte BL_PIN = 3;
+const byte BL_PIN = 0;
 // although full power is 4095, there is no noticable difference above 500
 int BL_power = 500;
 
@@ -60,7 +62,15 @@ int btn6;
 int btn7;
 int btn8;
 
+// colour format is BGR
 uint16_t colourBG   = display.color565(0, 0, 0);
+uint16_t colourTEXT = display.color565(255, 255, 255);
+uint16_t YELLOW     = display.color565(0, 255, 255);
+uint16_t RED        = display.color565(0, 0, 255);
+uint16_t GREEN      = display.color565(0, 255, 0);
+uint16_t BLUE       = display.color565(255, 100, 0);
+uint16_t PURPLE     = display.color565(255, 0, 255);
+uint16_t BROWN      = display.color565(20, 70, 140);
 
 // As power reduces, btn values increase.
 // Offset is a temporary fix for this.
@@ -68,8 +78,8 @@ int buttonOffset = 0;
 // How much button vals are allowed to differ from read value
 int buttonValRange = 30;
 
-byte Func1 = 20;
-byte Func2 = 0;
+byte Func1 = 3;
+byte Func2 = 20;
 byte Func3 = 21;
 
 // blink time in microseconds
@@ -116,7 +126,7 @@ bool button_is_pressed(int btnVal, bool onlyOnce = false) {
 }
 
 bool a_button_is_pressed(){
-  return (analogRead(buttonPin) != 4095);
+  return (analogRead(buttonPin) < 4000);
 }
 
 bool lightSleep(){
@@ -133,11 +143,11 @@ bool lightSleep(){
 }
 
 void drawMainUI() {
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   
-  display.drawLine(0, 0, SCREEN_WIDTH, 0, ST77XX_WHITE);
+  display.drawLine(0, 0, SCREEN_WIDTH, 0, colourTEXT);
   display.setTextSize(1);
-  display.setTextColor(ST77XX_WHITE);
+  display.setTextColor(colourTEXT);
   display.setCursor(3, 2);
   display.print("Watch 5.2");
   
@@ -152,23 +162,23 @@ void drawMainUI() {
   display.print(selectedFunction);
   display.print("]");
   
-  display.drawLine(0, 10, SCREEN_WIDTH, 10, ST77XX_WHITE);
+  display.drawLine(0, 10, SCREEN_WIDTH, 10, colourTEXT);
   
-  display.drawRect(5, 20, SCREEN_WIDTH - 10, 25, ST77XX_WHITE);
+  display.drawRect(5, 20, SCREEN_WIDTH - 10, 25, colourTEXT);
   display.setTextSize(2);
   int titleLen = strlen(Functions[selectedFunction - 1]);
   int titleX = (SCREEN_WIDTH - (titleLen * 12)) / 2;
   display.setCursor(titleX, 26);
   display.print(Functions[selectedFunction - 1]);
   
-  display.drawLine(0, 48, SCREEN_WIDTH, 48, ST77XX_WHITE);
+  display.drawLine(0, 48, SCREEN_WIDTH, 48, colourTEXT);
   display.setTextSize(1);
   display.setCursor(40, 51);
   display.print("< SEL >");
   
   int barWidth = (selectedFunction - 1) * SCREEN_WIDTH / (totalFunctions-1);
-  display.drawRect(0, 60, SCREEN_WIDTH, 4, ST77XX_WHITE);
-  display.fillRect(0, 60, barWidth, 4, ST77XX_WHITE);
+  display.drawRect(0, 60, SCREEN_WIDTH, 4, colourTEXT);
+  display.fillRect(0, 60, barWidth, 4, colourTEXT);
   
   display.display();
 }
@@ -199,15 +209,6 @@ void loadBtnVals(){
   btn8 = preferences.getInt("btn8", defBtn8);
 
   preferences.end();
-}
-
-void randomiseMac(){
-  uint8_t mac[6];
-  for (int i = 0; i < 6; i++) {
-    mac[i] = random(0, 256);
-  }
-  mac[0] = (mac[0] | 0x02) & 0xFE;
-  esp_wifi_set_mac(WIFI_IF_STA, mac);
 }
 
 int Wheel(int WheelPos) {
@@ -255,9 +256,9 @@ void timeSyncAndUI() {
       attempts++;
       currentStep = min(totalSteps - 10, (int)((millis() - startTime) * totalSteps / timeout));
 
-      display.fillScreen(ST77XX_BLACK);
+      display.fillScreen(colourBG);
       display.setTextSize(1);
-      display.setTextColor(ST77XX_WHITE);
+      display.setTextColor(colourTEXT);
       
       display.setCursor(34, 5);
       display.print("WATCH 5.2");
@@ -270,8 +271,8 @@ void timeSyncAndUI() {
       for (int i = 0; i < dotCount; i++) display.print(".");
       
       int barWidth = (currentStep * (SCREEN_WIDTH - 10)) / totalSteps;
-      display.drawRect(5, 40, SCREEN_WIDTH - 10, 8, ST77XX_WHITE);
-      display.fillRect(6, 41, barWidth, 6, ST77XX_WHITE);
+      display.drawRect(5, 40, SCREEN_WIDTH - 10, 8, colourTEXT);
+      display.fillRect(6, 41, barWidth, 6, colourTEXT);
       
       display.setCursor(5, 52);
       display.print(currentStep);
@@ -281,15 +282,15 @@ void timeSyncAndUI() {
     }
 
     if (WiFi.status() == WL_CONNECTED) {
-      wifiConnected = true; // This is not strictly necessary, it is just done for consistency and in case the loop breaks somehow
+      wifiConnected = true; 
       configTime(0, 0, "pool.ntp.org", "time.nist.gov");
       break;
     }
   }
   // This needs to be programmed more cleanly:
-  display.fillScreen(ST77XX_BLACK);
+  display.fillScreen(colourBG);
   display.setTextSize(1);
-  display.setTextColor(ST77XX_WHITE);
+  display.setTextColor(colourTEXT);
   
   display.setCursor(35, 5);
   display.print("WATCH 5.2");
@@ -299,8 +300,8 @@ void timeSyncAndUI() {
   display.print(".");
   
   int barWidth = SCREEN_WIDTH - 12;
-  display.drawRect(5, 40, SCREEN_WIDTH - 10, 8, ST77XX_WHITE);
-  display.fillRect(6, 41, barWidth, 6, ST77XX_WHITE);
+  display.drawRect(5, 40, SCREEN_WIDTH - 10, 8, colourTEXT);
+  display.fillRect(6, 41, barWidth, 6, colourTEXT);
   
   display.setCursor(5, 52);
   display.print("100%");
@@ -318,11 +319,17 @@ void timeSyncAndUI() {
 }
 
 void setup() {
+
   pinMode(buttonPin, INPUT_PULLUP);
   pinMode(BL_PIN, OUTPUT);
   pinMode(Func1, OUTPUT);
   pinMode(Func2, OUTPUT);
   pinMode(Func3, OUTPUT);
+
+  digitalWrite(BL_PIN, HIGH);
+  digitalWrite(Func1, LOW);
+  digitalWrite(Func2, LOW);
+  digitalWrite(Func3, LOW);
 
   esp_sleep_enable_timer_wakeup(100000); // 100ms
 
@@ -330,20 +337,16 @@ void setup() {
   
   randomSeed(analogRead(1));
 
-  digitalWrite(BL_PIN, HIGH);
-
   display.initR(INITR_MINI160x80);
   display.setRotation(3);
+  display.invertDisplay(inverted);
 
   Serial.begin(115200);
   
-  randomiseMac();
+  macRandom.begin();
   
   initializeNotesNVS(); 
   loadWiFiNetworksFromNVS();
-
-  digitalWrite(Func3, LOW);
-  digitalWrite(Func1, LOW);
 
 
   // Sync time and display startup message
@@ -351,7 +354,7 @@ void setup() {
     
   // If any button is pressed, enter button tuning
   if (a_button_is_pressed()) {
-    display.fillScreen(ST77XX_BLACK);
+    display.fillScreen(colourBG);
     display.display();
     tuneButtonVals();
   }
@@ -361,7 +364,7 @@ void loop() {
   
   if (Serial.available()) {
     char cmd = Serial.peek();
-    if (cmd == 's' || cmd == 'S') {
+    if (cmd == 'w' || cmd == 'W') {
       Serial.read();
       serialWiFiMenu();
     } 
