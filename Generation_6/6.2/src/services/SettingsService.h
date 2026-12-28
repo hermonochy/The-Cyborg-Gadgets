@@ -1,0 +1,88 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+#include "../core/EventBus.h"
+
+namespace cyborg {
+
+enum class AnimationLevel : uint8_t { Off, Reduced, Full };
+enum class DateFormat : uint8_t { DayMonthYear, MonthDayYear, YearMonthDay };
+enum class MotionWake : uint8_t { Off, WristRaise, AnyMotion };
+enum class ButtonAction : uint8_t {
+  None, Back, Home, ToggleScreen, Launcher, RecentApps, QuickSettings, PlayPause, VolumeUp, VolumeDown, Stopwatch, SleepMenu,
+};
+inline constexpr int buttonActionCount = 12;
+
+struct SystemSettings {
+  uint8_t brightness = 60;
+  uint16_t screenTimeoutSeconds = 20;
+  uint8_t accent = 0;
+  AnimationLevel animations = AnimationLevel::Full;
+  uint8_t watchFace = 0;
+
+  uint8_t mediaVolume = 60;
+  uint8_t alarmVolume = 80;
+  bool interfaceSounds = false;
+  bool hapticFeedback = false;
+  bool silentMode = false;
+
+  std::string timeZone = "Europe/London";
+  bool use24Hour = true;
+  DateFormat dateFormat = DateFormat::DayMonthYear;
+  bool automaticTime = true;
+
+  bool wifiEnabled = false;
+  bool wifiOffWithScreen = true;
+  bool bluetoothEnabled = false;
+  std::string deviceName = "Cyborg Watch";
+
+  MotionWake motionWake = MotionWake::WristRaise;
+  uint8_t motionThresholdMg = 120;
+  bool touchToWake = true;
+
+  bool powerSaving = false;
+  bool lightSleepEnabled = true;
+  uint16_t deepSleepMinutes = 0;  // Zero never enters deep sleep automatically.
+  bool stayAwakeOnUsb = true;
+
+  ButtonAction bootShort = ButtonAction::Back;
+  ButtonAction bootDouble = ButtonAction::RecentApps;
+  ButtonAction bootLong = ButtonAction::QuickSettings;
+  ButtonAction powerShort = ButtonAction::ToggleScreen;
+  ButtonAction powerDouble = ButtonAction::Home;
+  ButtonAction powerLong = ButtonAction::SleepMenu;
+};
+
+// Settings live in the NVS partition. Changes are written together shortly after the last one, and only
+// the values that differ, to spare the flash.
+class SettingsService {
+ public:
+  explicit SettingsService(EventBus& eventBus) : events(eventBus) {}
+
+  void begin();
+  const SystemSettings& get() const { return current; }
+
+  // Example: settings.change([](SystemSettings& s) { s.brightness = 80; });
+  template <typename Change>
+  void change(Change&& apply) {
+    apply(current);
+    dirtySinceMs = uptimeMs();
+    dirty = true;
+    events.post({EventType::SettingsChanged});
+  }
+
+  void reset();
+  void saveIfDue();
+  void saveNow();
+
+ private:
+  EventBus& events;
+  SystemSettings current;
+  SystemSettings stored;
+  bool dirty = false;
+  uint32_t dirtySinceMs = 0;
+};
+
+}  // namespace cyborg

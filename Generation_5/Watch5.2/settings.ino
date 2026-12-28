@@ -15,17 +15,37 @@ const char *labels[] = {"Btn 1", "Btn 2", "Btn 3", "Btn 4", "Btn 5", "Btn 6", "B
 void settings() {
   while (true) {
     display.fillScreen(colourBG);
+    display.fillRoundRect(5, 5, 3, 10, 1, PURPLE);
     display.setTextSize(1);
-    display.setCursor(0, 10);
-    display.println("1. Tune Btns");
-    display.println("2. Preferences");
-    display.println("3. Debug");
-    display.println("4. System Info");
-    display.println("5. Btn Settings");
-    display.println("6. TFT Settings");
+    display.setTextColor(colourTEXT);
+    display.setCursor(13, 6);
+    display.print("SETTINGS");
+    display.setTextColor(muted);
+    display.setCursor(119, 6);
+    display.print("MENU");
+    display.fillRoundRect(4, 21, 152, 53, 7, surface);
+    display.fillRoundRect(9, 26, 142, 12, 4, surfaceHi);
+    display.setTextColor(PURPLE);
+    display.setCursor(15, 28);
+    display.print("1");
+    display.setTextColor(colourTEXT);
+    display.setCursor(29, 28);
+    display.print("Tune buttons");
+    display.setTextColor(muted);
+    display.setCursor(15, 41);
+    display.print("2 Preferences");
+    display.setCursor(91, 41);
+    display.print("3 Debug");
+    display.setCursor(15, 53);
+    display.print("5 Buttons");
+    display.setCursor(91, 53);
+    display.print("6 Display");
+    display.setTextColor(PURPLE);
+    display.setCursor(15, 65);
+    display.print("4 / 8  BACK");
     display.display();
     delay(50);
-    
+
     if (button_is_pressed(btn1)) tuneButtonVals();
     else if (button_is_pressed(btn2)) prefs();
     else if (button_is_pressed(btn3)) debug();

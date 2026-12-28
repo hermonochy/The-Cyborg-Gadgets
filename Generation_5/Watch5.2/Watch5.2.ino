@@ -63,14 +63,17 @@ int btn7;
 int btn8;
 
 // colour format is BGR
-uint16_t colourBG   = display.color565(0, 0, 0);
-uint16_t colourTEXT = display.color565(255, 255, 255);
-uint16_t YELLOW     = display.color565(0, 255, 255);
-uint16_t RED        = display.color565(0, 0, 255);
-uint16_t GREEN      = display.color565(0, 255, 0);
-uint16_t BLUE       = display.color565(255, 100, 0);
-uint16_t PURPLE     = display.color565(255, 0, 255);
-uint16_t BROWN      = display.color565(20, 70, 140);
+uint16_t colourBG   = display.color565(12, 10, 8);
+uint16_t colourTEXT = display.color565(250, 249, 246);
+uint16_t YELLOW     = display.color565(95, 204, 255);
+uint16_t RED        = display.color565(135, 100, 255);
+uint16_t GREEN      = display.color565(175, 235, 75);
+uint16_t BLUE       = display.color565(255, 205, 70);
+uint16_t PURPLE     = display.color565(255, 125, 175);
+uint16_t BROWN      = display.color565(120, 150, 180);
+uint16_t surface    = display.color565(29, 26, 23);
+uint16_t surfaceHi  = display.color565(45, 40, 36);
+uint16_t muted      = display.color565(150, 147, 143);
 
 // As power reduces, btn values increase.
 // Offset is a temporary fix for this.
@@ -143,43 +146,54 @@ bool lightSleep(){
 }
 
 void drawMainUI() {
+  const uint16_t accents[] = {BLUE, PURPLE, GREEN, YELLOW, RED};
+  uint16_t accent = accents[(selectedFunction - 1) % 5];
+  const char* title = Functions[selectedFunction - 1];
+  int titleLen = strlen(title);
+
   display.fillScreen(colourBG);
-  
-  display.drawLine(0, 0, SCREEN_WIDTH, 0, colourTEXT);
+  display.setTextWrap(false);
+  display.fillRoundRect(5, 5, 3, 10, 1, accent);
   display.setTextSize(1);
   display.setTextColor(colourTEXT);
-  display.setCursor(3, 2);
-  display.print("Watch 5.2");
-  
-  if (wifiConnected) {
-    display.setCursor(80, 2);
-    display.print("W");
-  }
-  
-  display.setCursor(100, 2);
-  display.print("[");
-  if (selectedFunction < 10) display.print("0");
-  display.print(selectedFunction);
-  display.print("]");
-  
-  display.drawLine(0, 10, SCREEN_WIDTH, 10, colourTEXT);
-  
-  display.drawRect(5, 20, SCREEN_WIDTH - 10, 25, colourTEXT);
-  display.setTextSize(2);
-  int titleLen = strlen(Functions[selectedFunction - 1]);
-  int titleX = (SCREEN_WIDTH - (titleLen * 12)) / 2;
-  display.setCursor(titleX, 26);
-  display.print(Functions[selectedFunction - 1]);
-  
-  display.drawLine(0, 48, SCREEN_WIDTH, 48, colourTEXT);
+  display.setCursor(13, 6);
+  display.print("WATCH");
+  display.setTextColor(muted);
+  display.setCursor(48, 6);
+  display.print("/ 5.2");
+  display.fillCircle(123, 10, 3, wifiConnected ? GREEN : surfaceHi);
+  display.setTextColor(wifiConnected ? GREEN : muted);
+  display.setCursor(131, 6);
+  display.print(wifiConnected ? "ON" : "OFF");
+
+  display.fillRoundRect(4, 21, 152, 42, 8, surface);
+  display.fillRoundRect(4, 21, 4, 42, 2, accent);
   display.setTextSize(1);
-  display.setCursor(40, 51);
-  display.print("< SEL >");
-  
-  int barWidth = (selectedFunction - 1) * SCREEN_WIDTH / (totalFunctions-1);
-  display.drawRect(0, 60, SCREEN_WIDTH, 4, colourTEXT);
-  display.fillRect(0, 60, barWidth, 4, colourTEXT);
-  
+  display.setTextColor(accent);
+  display.setCursor(15, 27);
+  display.print("APPLICATION");
+  display.setTextColor(muted);
+  display.setCursor(129, 27);
+  if (selectedFunction < 10) display.print('0');
+  display.print(selectedFunction);
+  display.setTextColor(colourTEXT);
+  display.setTextSize(titleLen > 10 ? 1 : 2);
+  display.setCursor(15, titleLen > 10 ? 46 : 41);
+  display.print(title);
+  display.fillCircle(143, 51, 7, accent);
+  display.drawLine(140, 51, 146, 51, colourBG);
+  display.drawLine(143, 48, 146, 51, colourBG);
+  display.drawLine(143, 54, 146, 51, colourBG);
+
+  display.setTextSize(1);
+  display.setTextColor(muted);
+  display.setCursor(6, 68);
+  display.print("<  NEXT");
+  display.setTextColor(accent);
+  display.setCursor(108, 68);
+  display.print("SELECT >");
+  display.fillRoundRect(5, 78, 150, 2, 1, surfaceHi);
+  display.fillRoundRect(5, 78, selectedFunction * 150 / totalFunctions, 2, 1, accent);
   display.display();
 }
 

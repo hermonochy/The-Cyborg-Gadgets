@@ -10,7 +10,8 @@ Fifth generation watches have a similar layout to the third generation but switc
 
 - [Watch 5.0](./Watch5.0/Watch5.0.md)
 - [Watch 5.1](./Watch5.1/Watch5.1.md)
-- [Watch 5.2](./Watch5.2/Watch5.2.md)
+- [Watch 5.5](./Watch5.5/Watch5.5.md)
+- [Watch 5.3](./Watch5.3/Watch5.3.md)
 
 ### Servers
 
