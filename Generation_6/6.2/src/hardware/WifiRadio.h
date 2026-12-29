@@ -27,16 +27,17 @@ struct WifiLinkInfo {
   uint8_t channel = 0;
 };
 
-enum class WifiRadioEvent : uint8_t { ScanFinished, Connected, Disconnected, WrongPassword };
+enum class WifiRadioEvent : uint8_t { ScanFinished, Connected, Disconnected, WrongPassword, NotFound };
 
-// Thin wrapper over the ESP32 Wi-Fi driver. on(), off() and connect() can take a few hundred milliseconds,
-// so they are called from a worker task. Events arrive on the network task.
+// Thin wrapper over the ESP32 Wi-Fi driver. Any call may wait for the driver, so all of them except begin() belong on
+// the radio task and never on the interface task. Events arrive on the network task.
 class WifiRadio {
  public:
   using Handler = std::function<void(WifiRadioEvent)>;
 
   void begin(Handler whenChanged);
-  bool on(const std::string& hostName, bool savePower);
+  // gentle limits the transmission power, for a watch that restarted because its supply voltage collapsed.
+  bool on(const std::string& hostName, bool savePower, bool gentle);
   void off();
   bool startScan();
   std::vector<WifiNetwork> takeScanResults();  // Strongest first, one entry per name.

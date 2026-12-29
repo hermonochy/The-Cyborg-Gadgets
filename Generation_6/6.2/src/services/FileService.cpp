@@ -556,13 +556,17 @@ FileError FileService::read(const std::string& path, LargeVector<char>& content,
 }
 
 FileError FileService::replaceContent(const std::string& path, const char* data, size_t length) {
+  return replaceContent(path, [data, length](OpenFile& file) { return file.write(data, length); });
+}
+
+FileError FileService::replaceContent(const std::string& path, const std::function<bool(OpenFile&)>& write) {
   if (!isAvailable(path)) return FileError::NoVolume;
   const std::string temporary = path + temporarySuffix;
   {
     OpenFile file = open(temporary, true);
     if (!file) return lastError();
     errno = 0;
-    if (!file.write(data, length) || !file.flush()) {
+    if (!write(file) || !file.flush()) {
       const FileError error = errno == ENOSPC || errno == 0 ? FileError::NoSpace : FileError::Failed;
       file.close();
       unlink(temporary.c_str());

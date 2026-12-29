@@ -32,8 +32,13 @@ inline constexpr AccentColor accentColors[] = {{"Cyan", 0x22D3EE},  {"Amber", 0x
 inline constexpr int accentColorCount = sizeof(accentColors) / sizeof(accentColors[0]);
 
 namespace layout {
-inline constexpr int width = board::screenWidth;
-inline constexpr int height = board::screenHeight;
+inline int width = board::screenWidth;  // Of the picture as it is seen now; they swap when the watch turns.
+inline int height = board::screenHeight;
+inline bool isLandscape() { return width > height; }
+inline void setSize(bool landscape) {
+  width = landscape ? board::screenHeight : board::screenWidth;
+  height = landscape ? board::screenWidth : board::screenHeight;
+}
 inline constexpr int margin = 14;
 inline constexpr int gap = 10;
 inline constexpr int statusBarHeight = 40;
@@ -42,6 +47,7 @@ inline constexpr int contentTop = statusBarHeight + headerHeight;
 inline constexpr int bottomSpace = 64;  // Lets the last item of a list scroll clear of the rounded corners.
 inline constexpr int rowHeight = 74;
 inline constexpr int touchSize = 58;    // The smallest comfortable target, about 4.7 mm.
+inline constexpr int backWidth = 72;
 inline constexpr int radius = 18;
 }  // namespace layout
 

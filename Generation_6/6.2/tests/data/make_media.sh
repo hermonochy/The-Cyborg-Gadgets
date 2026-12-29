@@ -21,6 +21,10 @@ $quiet -f lavfi -i "$picture" -f lavfi -i "$sound" -c:v mjpeg -q:v 5 -pix_fmt yu
 $quiet -f lavfi -i "$picture" -c:v mjpeg -q:v 5 -pix_fmt yuvj420p silent.avi
 $quiet -f lavfi -i "$picture" -f lavfi -i "sine=frequency=440:duration=2" -c:v mjpeg -q:v 5 -pix_fmt yuvj420p -c:a pcm_s16le shortsound.avi
 $quiet -f lavfi -i "$picture" -c:v mpeg4 wrongcodec.avi
+# Wide pictures stored in narrow frames, upright ones, and a header with the wrong size.
+$quiet -f lavfi -i "$picture" -vf "scale=240:180,setsar=4/3" -c:v mjpeg -q:v 5 -pix_fmt yuvj420p -t 2 anamorphic.avi
+$quiet -f lavfi -i "$picture" -vf "transpose=1" -c:v mjpeg -q:v 5 -pix_fmt yuvj420p -t 2 tall.avi
+python3 "$tools/spoil_header.py" pcm.avi badheader.avi
 head -c 200000 pcm.avi > cut.avi
 sh "$tools/../../tools/convert_video.sh" mp3.avi converted.avi 2> /dev/null  # The converter offered to users.
 image="testsrc2=size=640x480:rate=1:duration=1,scale=641:479"  # Odd sides on purpose.

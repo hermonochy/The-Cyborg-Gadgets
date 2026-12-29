@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../core/Rtos.h"
+
 namespace cyborg {
 
 namespace {
@@ -133,6 +135,7 @@ EquationResult searchNumerically(const Expression& function, AngleMode angles, d
   double typical = 0;
   int defined = 0, zeros = 0;
   for (int index = 0; index <= samples; ++index) {
+    breathe();
     values[index] = function.evaluate({low + index * step}, angles);
     if (!values[index]) continue;
     ++defined;
@@ -160,6 +163,7 @@ EquationResult searchNumerically(const Expression& function, AngleMode angles, d
     result.solutions.push_back(approximateValue(std::fabs(nearest - x) < 1e-12 ? nearest : x));
   };
   for (int index = 0; index < samples; ++index) {
+    breathe();
     const Evaluation &here = values[index], &next = values[index + 1];
     const double x = low + index * step;
     if (!here) continue;

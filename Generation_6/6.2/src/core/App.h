@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../services/FileAssociations.h"
+#include "../services/OrientationService.h"
 #include "EventBus.h"
 #include "JobRunner.h"
 
@@ -32,6 +33,7 @@ class Page {
   virtual void onEvent(const Event&) {}     // System events while the page is visible.
   virtual bool onBack() { return false; }   // Return true to handle the back action yourself.
   virtual bool isFullscreen() const { return false; }  // No header or status bar.
+  virtual void onTurn() {}                  // The screen turned; layout::width and height have changed.
 
  protected:
   lv_obj_t* content() const { return body; }
@@ -41,6 +43,8 @@ class Page {
   void setTitle(const std::string& text);
   lv_obj_t* addAction(const char* icon, std::function<void()> action);  // A button at the right of the header.
   void back();
+  // Holds the screen in an orientation while this page is in front. May be called before the page is shown.
+  void lockOrientation(OrientationLock lock);
 
   // Runs repeatedly while the page is visible and the screen is on.
   void every(uint32_t milliseconds, std::function<void()> action);
@@ -61,6 +65,8 @@ class Page {
   lv_obj_t* body = nullptr;
   lv_obj_t* titleLabel = nullptr;
   lv_obj_t* actions = nullptr;
+  OrientationLock orientationLock = OrientationLock::None;
+  bool isBuilt = false;
   std::vector<lv_timer_t*> timers;
   std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 };
@@ -91,6 +97,8 @@ class App {
     push(std::move(page));
     return reference;
   }
+  void showPage(std::unique_ptr<Page> page) { push(std::move(page)); }
+  bool isAmongPages(const Page* page) const;
   void back();   // Leaves the current page, or the application from its first page.
   Page* currentPage() const { return pages.empty() ? nullptr : pages.back().get(); }
   System& system() const;
@@ -121,6 +129,7 @@ struct AppDescriptor {
   int order;                                     // Position in the launcher; negative keeps it out.
   std::function<std::unique_ptr<App>()> create;
   std::vector<FileType> fileTypes = {};          // Files it opens; the path arrives in LaunchArguments.
+  std::vector<const char*> editedTypes = {};     // Files it can change although another application shows them.
 };
 
 // A namespace-scope constant of this type in the application's own source file is all the registration there is:

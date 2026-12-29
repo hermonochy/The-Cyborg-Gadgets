@@ -12,8 +12,6 @@ namespace cyborg {
 
 namespace {
 
-constexpr int width = layout::width;
-constexpr int height = layout::height;
 constexpr double largestZoom = 8;
 constexpr double zoomStep = 1.6;
 constexpr double largestInitialZoom = 2;  // Small icons are not blown up to the whole screen.
@@ -52,7 +50,7 @@ class ImagePage : public Page {
 
   void build() override {
     lv_obj_t* stage = ui::box(content());
-    lv_obj_set_size(stage, width, height);
+    lv_obj_set_size(stage, LV_PCT(100), LV_PCT(100));
     lv_obj_add_flag(stage, LV_OBJ_FLAG_CLICKABLE);
     for (const lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED}) {
       ui::on(stage, code, [this, code](lv_event_t*) { handleTouch(code); });
@@ -61,36 +59,45 @@ class ImagePage : public Page {
     lv_obj_add_flag(picture, LV_OBJ_FLAG_HIDDEN);
 
     controls = ui::box(content());
-    lv_obj_set_size(controls, width, height);
+    lv_obj_set_size(controls, LV_PCT(100), LV_PCT(100));
     lv_obj_t* top = ui::row(controls, 8);
     lv_obj_set_width(top, 310);
     lv_obj_align(top, LV_ALIGN_TOP_MID, 0, 14);
-    tool(top, icons::chevronLeft, [this] { back(); });
+    ui::floatingBackButton(top, [this] { back(); });
     name = ui::label(top, title(), fonts::caption);
     ui::grow(name);
     lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_height(name, lv_font_get_line_height(fonts::caption));
     lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
-    tool(top, icons::info, [this] { showInfo(); });
+    ui::floatingButton(top, icons::brush, [this] {
+      LaunchArguments arguments;
+      arguments.path = path;
+      if (const char* editor = FileAssociations::instance().editorFor(path)) system().apps.openOnTop(editor, arguments);
+    });
+    ui::floatingButton(top, icons::info, [this] { showInfo(); });
     lv_obj_t* bottom = ui::row(controls, 4);
     lv_obj_set_width(bottom, 320);
     lv_obj_align(bottom, LV_ALIGN_BOTTOM_MID, 0, -14);
-    tool(bottom, icons::previous, [this] { step(-1); });
-    tool(bottom, icons::zoomOut, [this] { zoomBy(1 / zoomStep, width / 2, height / 2); });
-    tool(bottom, icons::rotate, [this] { turn(); });
-    tool(bottom, icons::zoomIn, [this] { zoomBy(zoomStep, width / 2, height / 2); });
-    tool(bottom, icons::next, [this] { step(1); });
+    ui::floatingButton(bottom, icons::previous, [this] { step(-1); });
+    ui::floatingButton(bottom, icons::zoomOut, [this] { zoomBy(1 / zoomStep, width / 2, height / 2); });
+    ui::floatingButton(bottom, icons::rotate, [this] { turn(); });
+    ui::floatingButton(bottom, icons::zoomIn, [this] { zoomBy(zoomStep, width / 2, height / 2); });
+    ui::floatingButton(bottom, icons::next, [this] { step(1); });
     load();
     findNeighbours();
   }
 
- private:
-  static lv_obj_t* tool(lv_obj_t* parent, const char* icon, ui::Action action) {
-    lv_obj_t* button = ui::iconButton(parent, icon, ui::ButtonLook::Secondary, std::move(action), 56);
-    lv_obj_set_style_bg_opa(button, LV_OPA_80, 0);
-    return button;
+  void onEvent(const Event& event) override {
+    if (event.type == EventType::FilesChanged) load();  // It may have been edited.
   }
 
+  void onTurn() override {
+    width = layout::width;
+    height = layout::height;
+    if (full.pixels) refit();
+  }
+
+ private:
   // ---- Loading ----
 
   void load() {
@@ -115,9 +122,9 @@ class ImagePage : public Page {
     FileService& files = system().files;
     inBackground(
         system().workJobs,
-        [&files, loaded, path = path, stop = cancelled] {
+        [&files, loaded, path = path, bounds = FittedSize{width, height}, stop = cancelled] {
           loaded->error = decodeImage(files, path, loaded->image, *stop);
-          if (loaded->error == ImageError::None) loaded->fitted = fit(loaded->image, loaded->image.clockwiseDegrees, loaded->size);
+          if (loaded->error == ImageError::None) loaded->fitted = fitted(loaded->image, loaded->image.clockwiseDegrees, bounds, loaded->size);
           if (loaded->error == ImageError::None && !loaded->fitted) loaded->error = ImageError::NoMemory;
         },
         [this, loaded, stop = cancelled] {
@@ -139,16 +146,17 @@ class ImagePage : public Page {
         });
   }
 
-  static HeapArray<uint16_t> fit(const DecodedImage& image, int degrees, FittedSize& size) {
+  static HeapArray<uint16_t> fitted(const DecodedImage& image, int degrees, FittedSize bounds, FittedSize& size) {
     const bool isSideways = degrees % 180 != 0;
     const int turnedWidth = isSideways ? image.height : image.width, turnedHeight = isSideways ? image.width : image.height;
     const double enlarged = image.isPreview ? largestZoom : largestInitialZoom;
-    size = fitInside(turnedWidth, turnedHeight, std::min<int>(width, std::lround(turnedWidth * enlarged)), std::min<int>(height, std::lround(turnedHeight * enlarged)));
+    size = fitInside(turnedWidth, turnedHeight, std::min<int>(bounds.width, std::lround(turnedWidth * enlarged)),
+                     std::min<int>(bounds.height, std::lround(turnedHeight * enlarged)));
     return resizeImage(image.pixels.get(), image.width, image.height, degrees, size.width, size.height);
   }
 
   void acceptFitted(HeapArray<uint16_t> pixels, FittedSize size) {
-    fitted.set(std::move(pixels), size.width, size.height);
+    small.set(std::move(pixels), size.width, size.height);
     showFitted();
   }
 
@@ -188,15 +196,15 @@ class ImagePage : public Page {
 
   // Zoom 1 is the fitted copy; anything larger is drawn from the full picture.
   void apply() {
-    if (!fitted.pixels) return;
+    if (!small.pixels) return;
     const bool usesFull = isZoomed() && full.pixels;
-    const Bitmap& shown = usesFull ? full : fitted;
+    const Bitmap& shown = usesFull ? full : small;
     const int shownWidth = shown.source.header.w, shownHeight = shown.source.header.h;
     lv_image_set_src(picture, &shown.source);
     if (usesFull) {
       const bool isSideways = rotation % 180 != 0;
-      const double scale = zoom * fitted.source.header.w / (isSideways ? shownHeight : shownWidth);
-      const double limitX = std::max(0.0, (fitted.source.header.w * zoom - width) / 2), limitY = std::max(0.0, (fitted.source.header.h * zoom - height) / 2);
+      const double scale = zoom * small.source.header.w / (isSideways ? shownHeight : shownWidth);
+      const double limitX = std::max(0.0, (small.source.header.w * zoom - width) / 2), limitY = std::max(0.0, (small.source.header.h * zoom - height) / 2);
       offsetX = std::clamp(offsetX, -limitX, limitX);
       offsetY = std::clamp(offsetY, -limitY, limitY);
       lv_image_set_pivot(picture, shownWidth / 2, shownHeight / 2);
@@ -225,9 +233,13 @@ class ImagePage : public Page {
   void turn() {
     if (!full.pixels) return;
     rotation = (rotation + 270) % 360;
+    refit();
+  }
+
+  void refit() {
     details.pixels = std::move(full.pixels);
     FittedSize size{};
-    HeapArray<uint16_t> pixels = fit(details, rotation, size);
+    HeapArray<uint16_t> pixels = fitted(details, rotation, {width, height}, size);
     full.pixels = std::move(details.pixels);
     if (pixels) acceptFitted(std::move(pixels), size);
   }
@@ -283,10 +295,12 @@ class ImagePage : public Page {
   }
 
   std::string path;
+  int width = layout::width;
+  int height = layout::height;
   std::vector<std::string> neighbours;
   std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>>(false);
   Bitmap full;
-  Bitmap fitted;
+  Bitmap small;    // Fitted to the screen.
   DecodedImage details;  // Without its pixels, which are in "full".
   int rotation = 0;
   double zoom = 1;

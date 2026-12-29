@@ -21,6 +21,14 @@ void FileAssociations::add(const char* extension, const char* appId, FileKind ki
   }
 }
 
+void FileAssociations::addEditor(const char* extension, const char* appId) { editors.push_back({extension, appId, FileKind::Other}); }
+
+const char* FileAssociations::editorFor(const std::string& path) const {
+  const std::string extension = paths::extension(path);
+  const auto found = std::find_if(editors.begin(), editors.end(), [&extension](const Entry& entry) { return entry.extension == extension; });
+  return found == editors.end() ? nullptr : found->appId;
+}
+
 const char* FileAssociations::appFor(const std::string& path) const {
   const std::string extension = paths::extension(path);
   for (const Entry& entry : entries) {

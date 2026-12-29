@@ -10,7 +10,6 @@ namespace cyborg {
 
 namespace {
 
-constexpr int launcherColumns = 3;
 constexpr int launcherCell = 118;
 constexpr uint32_t toastMs = 2200;
 constexpr uint32_t notificationToastMs = 4500;
@@ -57,6 +56,9 @@ void Shell::handleEvent(const Event& event) {
     case EventType::WifiChanged:
     case EventType::BluetoothChanged:
     case EventType::AlarmsChanged:
+    case EventType::RecorderChanged:
+      updateRecordingIndicator();
+      break;
     case EventType::MediaChanged:
       updateStatusBar();
       break;
@@ -91,7 +93,7 @@ void Shell::buildHome() {
   lv_obj_set_style_bg_color(homeScreen, color(colors::background), 0);
   lv_obj_set_style_bg_opa(homeScreen, LV_OPA_COVER, 0);
   faceHolder = ui::box(homeScreen);
-  lv_obj_set_size(faceHolder, layout::width, layout::height);
+  lv_obj_set_size(faceHolder, LV_PCT(100), LV_PCT(100));
   ui::on(homeScreen, LV_EVENT_GESTURE, [this](lv_event_t*) {
     if (launcher) return;
     const bool isUp = isSwipe(LV_DIR_TOP), isDown = isSwipe(LV_DIR_BOTTOM);
@@ -122,6 +124,7 @@ void Shell::applyWatchFace() {
 
 void Shell::updateSecond() {
   if (lv_screen_active() == homeScreen && !launcher && face) face->update(system);
+  if (recordingPill) updateRecordingIndicator();
 }
 
 void Shell::showHome() {
@@ -149,9 +152,11 @@ void Shell::closeLauncher() {
 void Shell::buildLauncher() {
   launcher = ui::scrollColumn(homeScreen);
   lv_obj_set_pos(launcher, 0, layout::statusBarHeight);
-  lv_obj_set_size(launcher, layout::width, layout::height - layout::statusBarHeight);
   lv_obj_set_flex_flow(launcher, LV_FLEX_FLOW_ROW_WRAP);
-  lv_obj_set_style_pad_hor(launcher, (layout::width - launcherColumns * launcherCell) / 2, 0);
+  ui::fit(launcher, [target = launcher] {
+    lv_obj_set_size(target, layout::width, layout::height - layout::statusBarHeight);
+    lv_obj_set_style_pad_hor(target, (layout::width - layout::width / launcherCell * launcherCell) / 2, 0);
+  });
   lv_obj_set_style_pad_top(launcher, 14, 0);
   lv_obj_set_style_pad_row(launcher, 8, 0);
   lv_obj_set_style_pad_column(launcher, 0, 0);
@@ -185,7 +190,7 @@ void Shell::buildLauncher() {
 
 void Shell::buildStatusBar() {
   statusBar = ui::row(lv_layer_top(), 6);
-  lv_obj_set_size(statusBar, layout::width, layout::statusBarHeight);
+  lv_obj_set_size(statusBar, LV_PCT(100), layout::statusBarHeight);
   lv_obj_set_style_pad_hor(statusBar, 58, 0);  // Clears the rounded corners.
   lv_obj_set_style_pad_top(statusBar, 6, 0);
   lv_obj_add_flag(statusBar, LV_OBJ_FLAG_CLICKABLE);
@@ -224,6 +229,32 @@ void Shell::updateStatusBar() {
   ui::setColor(batteryIcon, reading.charging ? colors::success : reading.present && reading.percent <= 15 ? colors::danger : colors::text);
 }
 
+// Shown above everything, full-screen pages included, for as long as the microphones are on.
+void Shell::updateRecordingIndicator() {
+  const RecorderState state = system.recorder.state();
+  if (state == RecorderState::Idle) return hideAndDelete(recordingPill);
+  if (!recordingPill) {
+    recordingPill = ui::inlineRow(lv_layer_sys(), 6);
+    lv_obj_set_size(recordingPill, LV_SIZE_CONTENT, 32);
+    lv_obj_set_style_radius(recordingPill, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(recordingPill, color(colors::danger), 0);
+    lv_obj_set_style_bg_opa(recordingPill, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(recordingPill, 12, 0);
+    lv_obj_align(recordingPill, LV_ALIGN_TOP_MID, 0, 5);
+    lv_obj_set_ext_click_area(recordingPill, 8);
+    ui::label(recordingPill, "", fonts::caption, 0x000000);
+    ui::onClick(recordingPill, [this] {
+      if (system.apps.currentId() == std::string("recorder")) return;
+      ui::dialogs::closeAll();
+      closePanel();
+      system.apps.openOnTop("recorder");
+    });
+  }
+  const std::string elapsed = formatDuration(system.recorder.elapsedMs());
+  ui::setText(lv_obj_get_child(recordingPill, 0), (state == RecorderState::Paused ? icons::pause : icons::record) + std::string(" ") + elapsed);
+  lv_obj_set_style_bg_color(recordingPill, color(state == RecorderState::Paused ? colors::warning : colors::danger), 0);
+}
+
 // ---- Quick panel and recent applications ----
 
 void Shell::toggleQuickPanel() {
@@ -246,7 +277,7 @@ void Shell::closePanel() {
 void Shell::openPanel(bool recentsOnly) {
   panelShowsRecents = recentsOnly;
   panel = ui::box(lv_layer_top());
-  lv_obj_set_size(panel, layout::width, layout::height);
+  lv_obj_set_size(panel, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_bg_color(panel, color(colors::background), 0);
   lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
@@ -254,12 +285,12 @@ void Shell::openPanel(bool recentsOnly) {
 
   lv_obj_t* list = ui::scrollColumn(panel);
   lv_obj_set_pos(list, 0, layout::statusBarHeight + 6);
-  lv_obj_set_size(list, layout::width, layout::height - layout::statusBarHeight - 6 - 44);
+  ui::fit(list, [list] { lv_obj_set_size(list, layout::width, layout::height - layout::statusBarHeight - 6 - 44); });
   lv_obj_set_style_pad_bottom(list, 16, 0);
   recentsOnly ? fillRecents(list) : fillQuickPanel(list);
 
   lv_obj_t* handle = ui::box(panel);
-  lv_obj_set_size(handle, layout::width, 44);
+  lv_obj_set_size(handle, LV_PCT(100), 44);
   lv_obj_align(handle, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_center(ui::label(handle, icons::chevronUp, fonts::icon, colors::muted));
   ui::onClick(handle, [this] { closePanel(); });
@@ -298,10 +329,17 @@ void Shell::fillQuickPanel(lv_obj_t* list) {
        [this] { return system.settings.change([](SystemSettings& s) { s.silentMode = !s.silentMode; }), system.settings.get().silentMode; }},
       {icons::bolt, system.settings.get().powerSaving,
        [this] { return system.settings.change([](SystemSettings& s) { s.powerSaving = !s.powerSaving; }), system.settings.get().powerSaving; }},
+      {icons::autoRotate, system.settings.get().rotationMode == RotationMode::Automatic,
+       [this] {
+         const bool wasAutomatic = system.settings.get().rotationMode == RotationMode::Automatic;
+         system.orientation.chooseMode(wasAutomatic ? RotationMode::Locked : RotationMode::Automatic);
+         toast(wasAutomatic ? "Screen locked in this position" : "Screen turns with the watch");
+         return !wasAutomatic;
+       }},
   };
   lv_obj_t* grid = ui::row(list, 8);
   for (const Tile& tile : tiles) {
-    lv_obj_t* item = ui::iconButton(grid, tile.icon, tile.isOn ? ui::ButtonLook::Primary : ui::ButtonLook::Secondary, nullptr, 72);
+    lv_obj_t* item = ui::iconButton(grid, tile.icon, tile.isOn ? ui::ButtonLook::Primary : ui::ButtonLook::Secondary, nullptr, 68);
     ui::onClick(item, [item, toggle = tile.toggle] { ui::setLook(item, toggle() ? ui::ButtonLook::Primary : ui::ButtonLook::Secondary); });
   }
   lv_obj_t* shortcuts = ui::row(list, 8);
@@ -388,7 +426,7 @@ void Shell::showToastFor(uint32_t notificationId) {
   const Notification& item = system.notifications.all().front();
   if (item.id != notificationId) return;
   lv_obj_t* holder = ui::box(lv_layer_top());
-  lv_obj_set_size(holder, layout::width - 2 * layout::margin, layout::rowHeight);
+  lv_obj_set_size(holder, 382, layout::rowHeight);
   lv_obj_align(holder, LV_ALIGN_TOP_MID, 0, layout::statusBarHeight + 6);
   const ui::ListRow parts = ui::listRow(holder, item.icon, item.title, item.message, [this, holder, app = item.appId, id = item.id] {
     lv_obj_delete_async(holder);
@@ -405,7 +443,7 @@ void Shell::showAlert() {
   const Alert* alert = system.notifications.currentAlert();
   if (!alert) return;
   alertBox = ui::column(lv_layer_sys(), 14);
-  lv_obj_set_size(alertBox, layout::width, layout::height);
+  lv_obj_set_size(alertBox, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_bg_color(alertBox, color(colors::background), 0);
   lv_obj_set_style_bg_opa(alertBox, LV_OPA_COVER, 0);
   lv_obj_add_flag(alertBox, LV_OBJ_FLAG_CLICKABLE);
@@ -420,13 +458,21 @@ void Shell::showAlert() {
   } else {
     ui::label(alertBox, alert->message, fonts::body, colors::muted);
   }
-  lv_obj_t* dismiss = ui::button(alertBox, "Dismiss", ui::ButtonLook::Primary, [this] { system.notifications.answer(AlertOutcome::Dismissed); });
-  lv_obj_set_size(dismiss, 290, 80);
-  lv_obj_set_style_margin_top(dismiss, 16, 0);
+  // Below each other, or side by side when the screen is wide.
+  lv_obj_t* answers = ui::box(alertBox);
+  lv_obj_set_size(answers, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_style_pad_gap(answers, 14, 0);
+  lv_obj_set_style_margin_top(answers, 16, 0);
+  lv_obj_t* dismiss = ui::button(answers, "Dismiss", ui::ButtonLook::Primary, [this] { system.notifications.answer(AlertOutcome::Dismissed); });
+  ui::fit(answers, [answers] {
+    lv_obj_set_flex_flow(answers, layout::isLandscape() ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+    for (uint32_t index = 0; index < lv_obj_get_child_count(answers); ++index) lv_obj_set_size(lv_obj_get_child(answers, index), layout::isLandscape() ? 215 : 290, 80);
+  });
+  lv_obj_set_size(dismiss, layout::isLandscape() ? 215 : 290, 80);
   if (!alert->canSnooze) return;
-  lv_obj_t* snooze = ui::button(alertBox, "Snooze " + std::to_string(snoozeMinutes) + " min", ui::ButtonLook::Secondary,
+  lv_obj_t* snooze = ui::button(answers, "Snooze " + std::to_string(snoozeMinutes) + " min", ui::ButtonLook::Secondary,
                                 [this] { system.notifications.answer(AlertOutcome::Snoozed); }, icons::snooze);
-  lv_obj_set_size(snooze, 290, 80);
+  lv_obj_set_size(snooze, layout::isLandscape() ? 215 : 290, 80);
 }
 
 bool Shell::closeOverlay() {
@@ -438,6 +484,15 @@ bool Shell::closeOverlay() {
   if (launcher && system.apps.isHome()) {
     closeLauncher();
     return true;
+  }
+  return false;
+}
+
+bool Shell::isAnythingOnTop() const {
+  for (lv_obj_t* layer : {lv_layer_top(), lv_layer_sys()}) {
+    for (uint32_t index = 0; index < lv_obj_get_child_count(layer); ++index) {
+      if (!lv_obj_has_flag(lv_obj_get_child(layer, static_cast<int32_t>(index)), LV_OBJ_FLAG_HIDDEN)) return true;
+    }
   }
   return false;
 }

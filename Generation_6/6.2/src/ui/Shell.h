@@ -32,6 +32,7 @@ class Shell {
 
   bool closeOverlay();  // The top dialog, panel or the launcher. False when only an application or the watch face shows.
   void closeAllOverlays();
+  bool isAnythingOnTop() const;  // Dialogs, messages, alerts or the recording indicator.
 
  private:
   void buildHome();
@@ -39,6 +40,7 @@ class Shell {
   void buildStatusBar();
   void applyWatchFace();
   void updateStatusBar();
+  void updateRecordingIndicator();
   void updateSecond();
   void openPanel(bool recentsOnly);
   void closePanel();
@@ -57,6 +59,7 @@ class Shell {
   lv_obj_t* statusTime = nullptr;
   lv_obj_t* statusIcons = nullptr;
   lv_obj_t* batteryIcon = nullptr;
+  lv_obj_t* recordingPill = nullptr;
   lv_obj_t* panel = nullptr;
   bool panelShowsRecents = false;
   lv_obj_t* toastBox = nullptr;

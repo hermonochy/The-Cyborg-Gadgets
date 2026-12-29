@@ -4,7 +4,6 @@
 #include <memory>
 
 #include "../../core/App.h"
-#include "../../media/WavRecorder.h"
 #include "../../services/FileService.h"
 #include "../../services/MotionService.h"
 #include "../../services/PowerService.h"
@@ -50,17 +49,6 @@ class SoundPage : public SettingsPage {
  public:
   SoundPage() : SettingsPage("Sound") {}
   void build() override;
-  void onHide() override;
-
- private:
-  void toggleRecording();
-  void update();
-
-  std::unique_ptr<WavRecorder> recorder;
-  PowerService::KeepAwake awake;
-  ui::ListRow recordRow;
-  lv_obj_t* meter = nullptr;
-  std::string lastRecording;
 };
 
 class DateTimePage : public SettingsPage {

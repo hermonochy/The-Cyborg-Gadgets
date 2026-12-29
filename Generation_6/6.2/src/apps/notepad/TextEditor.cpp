@@ -57,6 +57,12 @@ void TextEditor::documentReplaced() {
   refreshExtent();
 }
 
+void TextEditor::rewrap() {
+  lv_obj_update_layout(container);
+  documentReplaced();
+  showCursor();
+}
+
 void TextEditor::resized() {
   lv_obj_update_layout(container);
   showCursor();

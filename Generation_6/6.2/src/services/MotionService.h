@@ -5,6 +5,7 @@
 #include "../core/EventBus.h"
 #include "../hardware/Imu.h"
 #include "MotionGestures.h"
+#include "OrientationFilter.h"
 #include "SettingsService.h"
 
 namespace cyborg {
@@ -40,6 +41,9 @@ class MotionService {
   [[nodiscard]] Stream stream();
   MotionSample latest() const;
 
+  // While watched, EventType::OrientationSensed tells which edge is up. Uses the accelerometer alone, ten times a second.
+  void watchOrientation(bool watched);
+
   // While armed, movement produces EventType::MotionGesture with WristRaise as chosen in the settings.
   void armWake(bool armed);
   bool isWakeArmed() const { return wakeArmed; }
@@ -55,6 +59,7 @@ class MotionService {
   void applyMode();
   bool confirmWristRaise();
   bool readCorrected(MotionSample& sample);
+  void noteOrientation(const Vector3& acceleration);
 
   EventBus& events;
   SettingsService& settings;
@@ -65,6 +70,8 @@ class MotionService {
   Vector3 accelerationOffset;
   Vector3 rotationOffset;
   GestureDetector detector;
+  OrientationFilter orientation;
+  std::atomic<bool> watchesOrientation{false};
   std::atomic<int> streams{0};
   std::atomic<bool> wakeArmed{false};
   std::atomic<bool> motionPending{false};

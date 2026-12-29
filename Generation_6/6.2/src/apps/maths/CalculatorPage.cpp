@@ -8,7 +8,7 @@ namespace cyborg {
 
 namespace {
 
-constexpr int displayHeight = 116;
+int displayHeight() { return layout::isLandscape() ? 92 : 116; }
 
 // The value as a fraction in lowest terms, or nothing when the calculation is not exact.
 Rational exactResult(std::string text, const std::string& exactAnswer) {
@@ -29,7 +29,7 @@ Rational exactResult(std::string text, const std::string& exactAnswer) {
 
 void CalculatorPage::build() {
   lv_obj_t* display = ui::box(content());
-  lv_obj_set_size(display, layout::width - 2 * layout::margin, displayHeight);
+  ui::fit(display, [display] { lv_obj_set_size(display, LV_PCT(93), displayHeight()); });
   lv_obj_align(display, LV_ALIGN_TOP_MID, 0, 0);
   field = std::make_unique<FormulaField>(display);
   field->setText(state.calculatorText);
@@ -38,7 +38,7 @@ void CalculatorPage::build() {
   lv_obj_set_width(result, LV_PCT(100));
   lv_obj_set_height(result, lv_font_get_line_height(fonts::number));
   lv_obj_set_style_text_align(result, LV_TEXT_ALIGN_RIGHT, 0);
-  lv_obj_align(result, LV_ALIGN_BOTTOM_MID, 0, -8);
+  lv_obj_align(result, LV_ALIGN_BOTTOM_MID, 0, -2);
   ui::onClick(result, [this] {
     if (fractionText.empty()) return;
     showsFraction = !showsFraction;
@@ -57,7 +57,7 @@ void CalculatorPage::build() {
   updateAngles();
 
   lv_obj_t* pad = formulaKeypad(content(), KeypadKind::Calculator, *field, [this] { calculate(); });
-  lv_obj_set_size(pad, layout::width, layout::height - layout::contentTop - displayHeight);
+  ui::fit(pad, [pad] { lv_obj_set_size(pad, layout::width, layout::height - layout::contentTop - displayHeight()); });
   lv_obj_align(pad, LV_ALIGN_BOTTOM_MID, 0, 0);
 }
 

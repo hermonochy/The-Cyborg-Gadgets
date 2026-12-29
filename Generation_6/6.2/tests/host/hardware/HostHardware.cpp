@@ -13,6 +13,7 @@
 #include "../../../src/hardware/AudioCodec.h"
 #include "../../../src/hardware/Buttons.h"
 #include "../../../src/hardware/Display.h"
+#include "../../../src/hardware/HttpClient.h"
 #include "../../../src/hardware/NetworkTime.h"
 #include "../../../src/hardware/RealTimeClock.h"
 #include "../../../src/hardware/SleepControl.h"
@@ -67,13 +68,31 @@ bool Display::begin() {
   state().screen.assign(board::screenWidth * board::screenHeight, 0);
   return true;
 }
-void Display::startFlush(int x, int y, int width, int height, const uint16_t* pixels) {
-  if (x % 2 || y % 2 || width % 2 || height % 2) std::abort();  // The panel only accepts even areas.
-  for (int row = 0; row < height; ++row) {
-    for (int column = 0; column < width; ++column) state().screen[(y + row) * board::screenWidth + x + column] = pixels[row * width + column];
+void Display::startFlush(const PixelArea& area, uint16_t* pixels, ScreenOrientation orientation) {
+  const PixelArea target = toPanel(area, orientation, board::screenWidth, board::screenHeight);
+  if (target.x % 2 || target.y % 2 || target.width % 2 || target.height % 2) std::abort();  // The panel only accepts even areas.
+  std::vector<uint16_t> turned(static_cast<size_t>(area.width) * area.height);
+  turnPixels(pixels, area.width, area.height, area.width, orientation, turned.data());
+  for (int row = 0; row < target.height; ++row) {
+    for (int column = 0; column < target.width; ++column) {
+      const uint16_t pixel = turned[row * target.width + column];
+      state().screen[(target.y + row) * board::screenWidth + target.x + column] = static_cast<uint16_t>(pixel << 8 | pixel >> 8);
+    }
   }
 }
 void Display::waitForFlush() {}
+void Display::startFrame(const ScreenFrame& frame) {
+  constexpr int rowsAtOnce = 8;
+  std::vector<uint16_t> turned(static_cast<size_t>(board::screenWidth) * rowsAtOnce);
+  for (int row = 0; row < board::screenHeight; row += rowsAtOnce) {
+    const int count = std::min(rowsAtOnce, board::screenHeight - row);
+    turnFrameRows(frame, row, count, board::screenWidth, board::screenHeight, turned.data());
+    for (int index = 0; index < count * board::screenWidth; ++index) {
+      state().screen[static_cast<size_t>(row * board::screenWidth + index)] = static_cast<uint16_t>(turned[index] << 8 | turned[index] >> 8);
+    }
+  }
+  ++state().framesShown;
+}
 void Display::setBrightness(uint8_t percent) { state().brightness = percent; }
 void Display::sleep() { state().displayAsleep = true; }
 void Display::wake() { state().displayAsleep = false; }
@@ -188,25 +207,52 @@ void fillRandom(void* buffer, size_t length) {
   static std::mt19937 generator(12345);
   for (size_t index = 0; index < length; ++index) static_cast<uint8_t*>(buffer)[index] = static_cast<uint8_t>(generator());
 }
-void allowLongBackgroundWork() {}
+bool lastResetWasLowVoltage() { return false; }
+std::string takeCrashReport() { return ""; }
+void watchThisTask() {}
+void feedWatchdog() {}
+void keepInternalMemoryFree() {}
 void restart() { std::exit(0); }
 }  // namespace systeminfo
 
+static std::atomic<bool> syncRunning{false};
 void NetworkTime::start(std::function<void()> whenSynchronised) {
+  syncRunning = true;
+  if (!state().networkTimeAnswers) return;
   std::thread([whenSynchronised] {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    whenSynchronised();
+    if (syncRunning) whenSynchronised();
   }).detach();
 }
-void NetworkTime::stop() {}
+void NetworkTime::stop() { syncRunning = false; }
+
+HttpResult HttpClient::fetch(const HttpRequest& request, const Sink& sink, const std::atomic<bool>& cancelled) {
+  state().webRequests.push_back(request.url);
+  for (auto page = state().web.rbegin(); page != state().web.rend(); ++page) {
+    if (request.url.compare(0, page->prefix.size(), page->prefix) != 0) continue;
+    for (int waited = 0; waited < page->delayMs; waited += 2) {
+      if (cancelled) return {WebError::Cancelled};
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    if (page->error != WebError::None) return {page->error};
+    if (page->body.size() > request.largestBody) return {WebError::TooLarge, page->status};
+    for (size_t offset = 0; offset < page->body.size(); offset += 1000) {
+      const size_t length = std::min<size_t>(1000, page->body.size() - offset);
+      if (!sink(reinterpret_cast<const uint8_t*>(page->body.data()) + offset, length)) return {WebError::NoMemory};
+    }
+    return {page->status >= 200 && page->status < 300 ? WebError::None : WebError::HttpStatus, page->status, page->retryAfterSeconds};
+  }
+  return {WebError::NameNotFound};
+}
 
 static std::string joinedNetwork;
 const char* describe(WifiSecurity security) {
   static constexpr const char* names[] = {"Open", "WEP", "WPA", "WPA2", "WPA3", "Enterprise", "Secured"};
   return names[static_cast<int>(security)];
 }
-void WifiRadio::begin(Handler whenChanged) { handler = std::move(whenChanged); }
-bool WifiRadio::on(const std::string&, bool) { return true; }
+static std::function<void(WifiRadioEvent)> radioHandler;
+void WifiRadio::begin(Handler whenChanged) { radioHandler = handler = std::move(whenChanged); }
+bool WifiRadio::on(const std::string&, bool, bool) { return true; }
 void WifiRadio::off() { joinedNetwork.clear(); }
 bool WifiRadio::startScan() {
   std::thread([this] {
@@ -219,9 +265,11 @@ std::vector<WifiNetwork> WifiRadio::takeScanResults() { return state().networks;
 void WifiRadio::connect(const std::string& name, const std::string& password) {
   std::thread([this, name, password] {
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    if (!state().wifiAnswers) return;
+    const bool exists = std::any_of(state().networks.begin(), state().networks.end(), [&name](const WifiNetwork& network) { return network.name == name; });
     const bool accepted = password == state().wifiPassword;
-    if (accepted) joinedNetwork = name;
-    handler(accepted ? WifiRadioEvent::Connected : WifiRadioEvent::WrongPassword);
+    if (exists && accepted) joinedNetwork = name;
+    handler(!exists ? WifiRadioEvent::NotFound : accepted ? WifiRadioEvent::Connected : WifiRadioEvent::WrongPassword);
   }).detach();
 }
 void WifiRadio::disconnect() { joinedNetwork.clear(); }
@@ -255,3 +303,8 @@ bool BleRadio::hasRemoteLinkService() const { return stack->linked; }
 bool BleRadio::send(const uint8_t* data, size_t length) { return stack->handlers.messageReceived({data, data + length}), true; }
 
 }  // namespace cyborg
+
+void host::dropWifi() {
+  cyborg::joinedNetwork.clear();
+  cyborg::radioHandler(cyborg::WifiRadioEvent::Disconnected);
+}

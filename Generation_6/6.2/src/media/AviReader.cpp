@@ -3,9 +3,11 @@
 #include <strings.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "ByteOrder.h"
+#include "JpegHeader.h"
 
 namespace cyborg {
 
@@ -49,7 +51,34 @@ AviError AviReader::open(OpenFile source) {
   const AviError error = readHeaders();
   if (error != AviError::None) return error;
   position = movieStart + 4;
+  examineFirstPicture();
   return AviError::None;
+}
+
+// The stream header is often careless about size and says nothing of pixels that are not square; the pictures know.
+void AviReader::examineFirstPicture() {
+  constexpr size_t headerBytes = 4096;
+  constexpr double leastDifference = 0.02;  // The frame aspect is stored too coarsely for anything finer.
+  const HeapArray<uint8_t> start = allocateLarge<uint8_t>(headerBytes);
+  AviChunk chunk = next();
+  for (int tries = 0; tries < 60 && chunk.kind != AviChunkKind::End && (chunk.kind != AviChunkKind::Video || chunk.length < 64); ++tries) chunk = next();
+  if (start && chunk.kind == AviChunkKind::Video) {
+    const JpegHeader picture = readJpegHeader(start.get(), readChunk(start.get(), headerBytes));
+    if (picture.isValid()) {
+      const bool holdsHalfPictures = details.height >= picture.height * 2 - 8 && details.width == picture.width;  // Interlaced.
+      details.width = picture.width;
+      details.height = picture.height;
+      details.pixelAspect = holdsHalfPictures ? picture.pixelAspect / 2 : picture.pixelAspect;
+      details.clockwiseDegrees = picture.clockwiseDegrees;
+    }
+  }
+  if (details.pixelAspect == 1 && frameAspect > 0) {
+    const double stated = frameAspect * details.height / details.width;
+    if (std::fabs(stated - 1) > leastDifference) details.pixelAspect = stated;
+  }
+  if (details.pixelAspect < 0.2 || details.pixelAspect > 5) details.pixelAspect = 1;
+  position = movieStart + 4;
+  nextFrame = 0;
 }
 
 AviError AviReader::readHeaders() {
@@ -110,6 +139,9 @@ void AviReader::readStreamList(uint32_t cursor, uint32_t end) {
       }
       if (inAudioStream) audioStream = streamIndex;
       ++streamIndex;
+    } else if (hasTag(data, "vprp") && inVideoStream && received >= 24) {
+      const uint32_t aspect = readLittle32(body + 20);
+      if ((aspect >> 16) > 0 && (aspect & 0xFFFF) > 0) frameAspect = static_cast<double>(aspect >> 16) / (aspect & 0xFFFF);
     } else if (hasTag(data, "strf")) {
       if (inVideoStream && received >= 20) {
         details.width = static_cast<int32_t>(readLittle32(body + 4));

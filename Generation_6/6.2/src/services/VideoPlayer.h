@@ -25,6 +25,12 @@ struct VideoStatistics {
   uint32_t averageDecodeMs = 0;
 };
 
+struct VideoView {
+  int width = 0;
+  int height = 0;
+  PictureFit fit = PictureFit::Fit;
+};
+
 enum class VideoState : uint8_t { Closed, Opening, Playing, Paused, Ended, Failed };
 
 // Plays Motion JPEG AVI files. One task reads the file and feeds sound to the mixer; another decodes pictures and
@@ -35,9 +41,10 @@ class VideoPlayer {
       : loop(mainLoop), events(eventBus), jobs(jobRunner), files(fileService), audio(audioService) {}
 
   // whenFrameReady runs on the interface task; fetch the picture with currentFrame().
-  void open(const std::string& path, int boundsWidth, int boundsHeight, bool quarterTurn, std::function<void()> whenFrameReady);
+  void open(const std::string& path, const VideoView& view, std::function<void()> whenFrameReady);
   void close();
 
+  void setView(const VideoView& view);  // Takes effect at once, also while paused, and does not disturb the sound.
   void pause();
   void resume();  // Starts again from the beginning after the end.
   void seek(uint32_t milliseconds);  // Continues playing from there after the end.

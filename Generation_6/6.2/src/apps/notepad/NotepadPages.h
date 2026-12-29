@@ -37,6 +37,7 @@ class EditorPage : public Page {
   ~EditorPage() override { state.editor = nullptr; }
   std::string title() const override;
   void build() override;
+  void onTurn() override;
   bool onBack() override;
 
   bool hasUnsavedText() const { return document.isModified() || isRecovered; }
@@ -49,6 +50,7 @@ class EditorPage : public Page {
   void applyStyle();
   void updateHeader();
   void setTyping(bool typing);
+  void arrange();
   void showMenu();
   void showEditMenu();
   void find(bool backwards);
@@ -80,24 +82,5 @@ class EditorPage : public Page {
 };
 
 // Asks for a name and a folder.
-class SaveAsPage : public Page {
- public:
-  SaveAsPage(std::string startFolder, std::string fileName, std::function<void(const std::string&)> chosen)
-      : folder(std::move(startFolder)), name(std::move(fileName)), whenChosen(std::move(chosen)) {}
-  std::string title() const override { return "Save as"; }
-  void build() override;
-
- private:
-  void submit();
-  void showFolders();
-  void loadFolders();
-
-  std::string folder;
-  std::string name;
-  std::function<void(const std::string&)> whenChosen;
-  ui::ListRow nameRow;
-  ui::ListRow folderRow;
-  lv_obj_t* folders = nullptr;
-};
 
 }  // namespace cyborg

@@ -2,14 +2,17 @@
 
 #include <Arduino.h>
 #include <bootloader_random.h>
+#include <esp_core_dump.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_system.h>
+#include <esp_task_wdt.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 #include <algorithm>
 #include <map>
+#include <memory>
 
 namespace cyborg::systeminfo {
 
@@ -63,6 +66,40 @@ const char* resetReason() {
   }
 }
 
+bool lastResetWasLowVoltage() { return esp_reset_reason() == ESP_RST_BROWNOUT; }
+
+std::string takeCrashReport() {
+  if (esp_core_dump_image_check() != ESP_OK) return "";
+  std::string report;
+  char text[200];
+  if (esp_core_dump_get_panic_reason(text, sizeof(text)) == ESP_OK) report = std::string(text) + "\n";
+  const auto summary = std::make_unique<esp_core_dump_summary_t>();
+  if (esp_core_dump_get_summary(summary.get()) == ESP_OK) {
+    snprintf(text, sizeof(text), "Task %s, address 0x%08lx, cause %lu\nBacktrace:", summary->exc_task, static_cast<unsigned long>(summary->exc_pc),
+             static_cast<unsigned long>(summary->ex_info.exc_cause));
+    report += text;
+    for (uint32_t index = 0; index < summary->exc_bt_info.depth; ++index) {
+      snprintf(text, sizeof(text), " 0x%08lx", static_cast<unsigned long>(summary->exc_bt_info.bt[index]));
+      report += text;
+    }
+  }
+  esp_core_dump_image_erase();
+  return report;
+}
+
+void watchThisTask() {
+  const esp_task_wdt_config_t config = {.timeout_ms = 10000, .idle_core_mask = 1, .trigger_panic = true};
+  esp_task_wdt_reconfigure(&config);
+  esp_task_wdt_add(nullptr);
+}
+
+void feedWatchdog() { esp_task_wdt_reset(); }
+
+void keepInternalMemoryFree() {
+  constexpr size_t largestSmallBlock = 512;  // Anything larger goes to PSRAM unless it asks for internal memory.
+  heap_caps_malloc_extmem_enable(largestSmallBlock);
+}
+
 std::vector<TaskUsage> tasks() {
   static std::map<TaskHandle_t, uint32_t> previousRunTimes;
   static uint32_t previousTotal = 0;
@@ -110,8 +147,6 @@ void fillRandom(void* buffer, size_t length) {
   const auto* noise = reinterpret_cast<const uint8_t*>(startupNoise);
   for (size_t index = 0; index < length; ++index) bytes[index] ^= noise[position++ % sizeof(startupNoise)];
 }
-
-void allowLongBackgroundWork() { disableCore0WDT(); }
 
 void restart() {
   ESP.restart();

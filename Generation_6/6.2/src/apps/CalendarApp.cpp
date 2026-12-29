@@ -10,9 +10,6 @@ namespace {
 constexpr int columns = 7;
 constexpr int rows = 6;
 constexpr int headingHeight = 28;
-constexpr int cellHeight = 48;
-constexpr int gridWidth = layout::width - 2 * 10;
-constexpr int gridHeight = headingHeight + rows * cellHeight;
 constexpr int firstYear = 2020;
 constexpr int lastYear = 2099;
 
@@ -194,8 +191,6 @@ class MonthPage : public Page {
     addAction(icons::arrowLeft, [this] { turn(-1); });
     addAction(icons::arrowRight, [this] { turn(1); });
     grid = ui::box(content());
-    lv_obj_set_size(grid, gridWidth, gridHeight);
-    lv_obj_align(grid, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_add_flag(grid, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(grid, LV_OBJ_FLAG_GESTURE_BUBBLE);
     ui::on(grid, LV_EVENT_DRAW_MAIN, [this](lv_event_t* event) { draw(event); });
@@ -218,8 +213,19 @@ class MonthPage : public Page {
         update();
       }
     });
-    lv_obj_set_width(footer, 260);
-    lv_obj_align(footer, LV_ALIGN_TOP_MID, 0, gridHeight + 4);
+    lv_label_set_long_mode(lv_obj_get_child(footer, 0), LV_LABEL_LONG_MODE_WRAP);
+    // The footer moves beside the month when the screen is wide.
+    ui::fit(footer, [this] {
+      const bool isWide = layout::isLandscape();
+      gridWidth = isWide ? 344 : layout::width - 2 * 10;
+      cellHeight = isWide ? 45 : 48;
+      lv_obj_set_size(grid, gridWidth, headingHeight + rows * cellHeight);
+      lv_obj_set_pos(grid, isWide ? 16 : 10, 0);
+      lv_obj_set_size(footer, isWide ? 128 : 260, isWide ? 160 : layout::touchSize);
+      lv_obj_set_width(lv_obj_get_child(footer, 0), isWide ? 116 : LV_SIZE_CONTENT);
+      lv_obj_set_style_text_align(footer, LV_TEXT_ALIGN_CENTER, 0);
+      lv_obj_set_pos(footer, isWide ? 366 : (layout::width - 260) / 2, isWide ? 60 : headingHeight + rows * cellHeight + 4);
+    });
   }
 
   void onShow() override { update(); }
@@ -299,6 +305,8 @@ class MonthPage : public Page {
     }
   }
 
+  int gridWidth = 0;
+  int cellHeight = 48;
   lv_obj_t* grid = nullptr;
   lv_obj_t* footer = nullptr;
   uint32_t marked = 0;

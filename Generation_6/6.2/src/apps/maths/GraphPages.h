@@ -19,6 +19,7 @@ class GraphPage : public Page {
   std::string title() const override { return "Graph"; }
   bool isFullscreen() const override { return true; }
   void build() override;
+  void onTurn() override;
   void onShow() override { requestPicture(); }
 
  private:
@@ -37,6 +38,8 @@ class GraphPage : public Page {
   void updateReadout();
 
   MathsState& state;
+  int width = layout::width;
+  int height = layout::height;
   lv_obj_t* plane = nullptr;
   lv_obj_t* image = nullptr;
   lv_obj_t* overlay = nullptr;

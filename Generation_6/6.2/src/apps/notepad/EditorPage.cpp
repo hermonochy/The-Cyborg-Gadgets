@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "../../AppKit.h"
+#include "../files/SaveAsPage.h"
 #include "NotepadPages.h"
 
 namespace cyborg {
@@ -42,7 +43,8 @@ void EditorPage::build() {
                      editor->clearSelection();
                    })};
   editorBox = ui::box(content());
-  lv_obj_set_size(editorBox, layout::width, layout::height - layout::contentTop);
+  lv_obj_set_width(editorBox, LV_PCT(100));
+  ui::fit(editorBox, [this] { arrange(); });
   editor = std::make_unique<TextEditor>(editorBox, document,
                                         TextEditor::Handlers{[this] { updateHeader(); }, [this] {
                                                                if (!isReadOnly && !isSearching) setTyping(true);
@@ -170,10 +172,14 @@ void EditorPage::setTyping(bool typing) {
     lv_obj_add_flag(keys, LV_OBJ_FLAG_HIDDEN);
     keys = nullptr;
   }
-  lv_obj_set_height(editorBox, layout::height - layout::contentTop - (typing ? ui::keyboardHeight : 0));
+  arrange();
   editor->resized();
   updateHeader();
 }
+
+void EditorPage::arrange() { lv_obj_set_height(editorBox, layout::height - layout::contentTop - (keys ? ui::keyboardHeight() : 0)); }
+
+void EditorPage::onTurn() { editor->rewrap(); }
 
 void EditorPage::showMenu() {
   std::vector<ui::dialogs::Choice> choices;
@@ -306,84 +312,6 @@ bool EditorPage::onBack() {
   ui::dialogs::choose("Save changes?", {{icons::save, "Save", [this, leave] { save(leave); }}, {icons::trash, "Discard changes", leave, true}},
                       {title() + " has text that is not saved."});
   return true;
-}
-
-// ---- Save as ----
-
-void SaveAsPage::build() {
-  lv_obj_t* list = ui::scrollColumn(content());
-  nameRow = ui::listRow(list, icons::edit, "Name", name, [this] {
-    ui::dialogs::TextOptions options;
-    options.initial = name;
-    options.longest = 100;
-    ui::dialogs::enterText("Name", options, [this](const std::string& entered) {
-      if (entered.empty()) return;
-      name = entered;
-      ui::setDetail(nameRow, name);
-    });
-  });
-  lv_obj_set_width(ui::button(list, "Save here", ui::ButtonLook::Primary, [this] { submit(); }, icons::save), LV_PCT(100));
-  folderRow = ui::listRow(list, icons::folderUp, "Folder", folder, [this] {
-    const StorageVolume* volume = system().files.volumeOf(folder);
-    folder = !volume || volume->root == folder ? "" : paths::parent(folder);
-    showFolders();
-  });
-  folders = ui::column(list);
-  showFolders();
-}
-
-void SaveAsPage::showFolders() {
-  ui::setDetail(folderRow, folder.empty() ? "Choose a storage" : folder);
-  lv_obj_clean(folders);
-  if (folder.empty()) {
-    for (const StorageVolume& volume : system().files.volumes()) {
-      ui::listRow(folders, volume.isRemovable ? icons::sdCard : icons::database, volume.name, "", [this, root = volume.root] {
-        folder = root;
-        system().loop.post(whileAlive([this] { showFolders(); }));
-      });
-    }
-    return;
-  }
-  loadFolders();
-}
-
-void SaveAsPage::loadFolders() {
-  const auto listing = std::make_shared<DirectoryListing>();
-  FileService& files = system().files;
-  inBackground(
-      system().fileJobs,
-      [&files, listing, folder = folder] {
-        files.list(folder, *listing);
-        listing->sort(SortOrder::Name, false);
-      },
-      [this, listing, shownFolder = folder] {
-        if (shownFolder != folder) return;
-        for (size_t index = 0; index < listing->size() && (*listing)[index].isFolder && index < 60; ++index) {
-          ui::listRow(folders, icons::folder, listing->nameOf(index), "", [this, path = paths::join(folder, listing->nameOf(index))] {
-            folder = path;
-            system().loop.post(whileAlive([this] { showFolders(); }));
-          });
-        }
-      });
-}
-
-void SaveAsPage::submit() {
-  const FileError invalid = paths::validateName(name);
-  if (folder.empty() || invalid != FileError::None) {
-    ui::dialogs::message("Not yet", folder.empty() ? "Choose where to save it first." : describe(invalid));
-    return;
-  }
-  const std::string target = paths::join(folder, name);
-  const auto finish = [this, target] {
-    // The editor below continues once this page has gone.
-    system().loop.post([chosen = whenChosen, target] { chosen(target); });
-    back();
-  };
-  if (system().files.exists(target)) {
-    ui::dialogs::confirm("Replace it?", name + " already exists in this folder.", "Replace", true, finish);
-  } else {
-    finish();
-  }
 }
 
 }  // namespace cyborg

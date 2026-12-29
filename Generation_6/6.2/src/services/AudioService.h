@@ -12,8 +12,8 @@
 namespace cyborg {
 
 // From lowest to highest priority. See gainWhileActive() for how they share the speaker.
-enum class AudioChannel : uint8_t { Media, Metronome, Effect, Alert };
-inline constexpr int audioChannelCount = 4;
+enum class AudioChannel : uint8_t { Media, Game, Metronome, Effect, Alert };
+inline constexpr int audioChannelCount = 5;
 
 // Anything that can be heard. render() runs on the audio task, so it must never block.
 class AudioSource {

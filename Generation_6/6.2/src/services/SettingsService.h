@@ -4,11 +4,13 @@
 #include <string>
 
 #include "../core/EventBus.h"
+#include "../hardware/PixelRotation.h"
 
 namespace cyborg {
 
 enum class AnimationLevel : uint8_t { Off, Reduced, Full };
 enum class DateFormat : uint8_t { DayMonthYear, MonthDayYear, YearMonthDay };
+enum class RotationMode : uint8_t { Automatic, Locked, Portrait, Landscape };
 enum class MotionWake : uint8_t { Off, WristRaise, AnyMotion };
 enum class ButtonAction : uint8_t {
   None, Back, Home, ToggleScreen, Launcher, RecentApps, QuickSettings, PlayPause, VolumeUp, VolumeDown, Stopwatch, SleepMenu,
@@ -21,9 +23,13 @@ struct SystemSettings {
   uint8_t accent = 0;
   AnimationLevel animations = AnimationLevel::Full;
   uint8_t watchFace = 0;
+  RotationMode rotationMode = RotationMode::Automatic;
+  ScreenOrientation lockedOrientation = ScreenOrientation::Portrait;
 
   uint8_t mediaVolume = 60;
   uint8_t alarmVolume = 80;
+  uint8_t gameVolume = 55;
+  bool gameMuted = false;
   bool interfaceSounds = false;
   bool hapticFeedback = false;
   bool silentMode = false;

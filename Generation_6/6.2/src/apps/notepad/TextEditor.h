@@ -24,6 +24,7 @@ class TextEditor {
   void setCursorVisible(bool visible);
   void documentReplaced();  // After assigning new content.
   void resized();
+  void rewrap();  // After the width has changed.
 
   void insert(const std::string& text);  // Replaces the selection.
   void backspace();

@@ -5,13 +5,19 @@ namespace cyborg {
 
 void StopwatchPage::build() {
   reading = ui::label(content(), "", fonts::numberLarge);
-  lv_obj_align(reading, LV_ALIGN_TOP_MID, 0, 2);
   controls = ui::row(content(), 24);
   lv_obj_set_flex_align(controls, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_align(controls, LV_ALIGN_TOP_MID, 0, 84);
   lv_obj_t* holder = ui::box(content());
-  lv_obj_set_pos(holder, 0, 172);
-  lv_obj_set_size(holder, layout::width, layout::height - layout::contentTop - 172);
+  // In landscape the laps sit beside the reading instead of below it.
+  ui::fit(holder, [this, holder] {
+    const bool isWide = layout::isLandscape();
+    lv_obj_set_pos(holder, isWide ? 226 : 0, isWide ? 0 : 172);
+    lv_obj_set_size(holder, isWide ? 276 : layout::width, layout::height - layout::contentTop - (isWide ? 0 : 172));
+    lv_obj_align(reading, isWide ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_MID, isWide ? 20 : 0, isWide ? 50 : 2);
+    lv_obj_set_width(controls, isWide ? 220 : LV_PCT(100));
+    lv_obj_align(controls, isWide ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_MID, isWide ? 6 : 0, isWide ? 140 : 84);
+    lv_obj_set_style_text_font(reading, isWide ? fonts::number : fonts::numberLarge, 0);
+  });
   laps = std::make_unique<ui::VirtualList>(
       holder,
       [this](const ui::ListRow& row, size_t index) {

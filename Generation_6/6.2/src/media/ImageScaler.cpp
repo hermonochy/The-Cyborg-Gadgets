@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "../core/Rtos.h"
+
 namespace cyborg {
 
 HeapArray<uint16_t> resizeImage(const uint16_t* source, int sourceWidth, int sourceHeight, int clockwiseDegrees, int targetWidth, int targetHeight) {
@@ -23,6 +25,7 @@ HeapArray<uint16_t> resizeImage(const uint16_t* source, int sourceWidth, int sou
     }
   };
   for (int y = 0; y < targetHeight; ++y) {
+    breathe();
     const int top = static_cast<int>(static_cast<int64_t>(y) * turnedHeight / targetHeight);
     const int bottom = std::max(top + 1, static_cast<int>(static_cast<int64_t>(y + 1) * turnedHeight / targetHeight));
     for (int x = 0; x < targetWidth; ++x) {

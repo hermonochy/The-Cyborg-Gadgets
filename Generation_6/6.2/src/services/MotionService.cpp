@@ -10,6 +10,7 @@ namespace {
 
 constexpr TaskConfig motionTask{"motion", 4096, 3, Core::System};
 constexpr uint32_t samplePeriodMs = 20;
+constexpr uint32_t orientationPeriodMs = 100;
 constexpr uint32_t confirmForMs = 900;
 constexpr int calibrationSamples = 50;
 constexpr float stillnessG = 0.05f;
@@ -64,6 +65,10 @@ void MotionService::armWake(bool armed) {
   work.give();
 }
 
+void MotionService::watchOrientation(bool watched) {
+  if (watchesOrientation.exchange(watched && isAvailable()) != watched) work.give();
+}
+
 void MotionService::examineWake() {
   motionPending = true;
   work.give();
@@ -72,6 +77,8 @@ void MotionService::examineWake() {
 void MotionService::applyMode() {
   if (streams > 0) {
     imu.setMode(Imu::Mode::Full);
+  } else if (watchesOrientation) {
+    imu.setMode(Imu::Mode::AccelerometerOnly);
   } else if (wakeArmed) {
     imu.setMode(Imu::Mode::WakeOnMotion, settings.get().motionThresholdMg);
   } else {
@@ -90,9 +97,22 @@ bool MotionService::readCorrected(MotionSample& sample) {
   return true;
 }
 
+void MotionService::noteOrientation(const Vector3& acceleration) {
+  if (watchesOrientation && orientation.sample(acceleration, uptimeMs())) {
+    events.post({EventType::OrientationSensed, static_cast<int>(orientation.current())});
+  }
+}
+
 void MotionService::run() {
   for (;;) {
     applyMode();
+    if (streams == 0 && watchesOrientation) {
+      MotionSample sample;
+      if (readCorrected(sample)) noteOrientation(sample.acceleration);
+      work.take(orientationPeriodMs);
+      if (!watchesOrientation) orientation.reset();
+      continue;
+    }
     if (streams == 0) {
       work.take();
       if (motionPending.exchange(false) && wakeArmed && streams == 0) {
@@ -111,6 +131,7 @@ void MotionService::run() {
           LockGuard guard(sampleMutex);
           current = sample;
         }
+        noteOrientation(sample.acceleration);
         const MotionGesture gesture = detector.sample(sample.acceleration, uptimeMs());
         if (gesture != MotionGesture::None) events.post({EventType::MotionGesture, static_cast<int>(gesture)});
       }

@@ -29,8 +29,10 @@ enum class EventType : uint8_t {
   AudioChanged,
   MediaChanged,
   VideoChanged,
+  RecorderChanged,
   MetronomeBeat,         // value: beat index in the bar.
   MotionGesture,         // value: MotionGesture.
+  OrientationSensed,     // value: ScreenOrientation, while something follows the watch.
   ButtonGesture,         // value: ButtonGesture, id: ButtonId.
   ScreenChanged,         // value: 1 when the display turned on.
   Custom,                // Free for new applications: id identifies the application, value is its payload.

@@ -26,6 +26,7 @@ class Preferences {
   void clear() { store()[space].clear(); }
   bool isKey(const char* key) { return store()[space].count(key); }
   Text getString(const char* key) { return isKey(key) ? Text(store()[space][key]) : Text(); }
+  void remove(const char* key) { store()[space].erase(key); }
   void putString(const char* key, const char* value) { check(key), store()[space][key] = value; }
   uint16_t getUShort(const char* key) { return isKey(key) ? static_cast<uint16_t>(std::stoi(store()[space][key])) : 0; }
   void putUShort(const char* key, uint16_t value) { check(key), store()[space][key] = std::to_string(value); }

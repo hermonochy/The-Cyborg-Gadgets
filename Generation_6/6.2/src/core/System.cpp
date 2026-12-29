@@ -3,8 +3,9 @@
 #include <algorithm>
 
 #include "../config/Version.h"
+#include "../games/framework/GameRecords.h"
 #include "../hardware/SystemInfo.h"
-#include "../ui/Theme.h"
+#include "../ui/Widgets.h"
 #include "Log.h"
 #include "Memory.h"
 
@@ -14,6 +15,7 @@ namespace {
 
 constexpr TaskConfig fileTask{"files", 10240, 2, Core::System};
 constexpr TaskConfig workTask{"work", 12288, 1, Core::System};
+constexpr TaskConfig radioTask{"radio", 7168, 3, Core::System};
 constexpr int linesPerBuffer = 30;  // Even, because the panel only accepts even rows.
 constexpr uint32_t cardCheckMs = 4000;
 constexpr uint32_t longestIdleWaitMs = 500;
@@ -29,7 +31,8 @@ System& System::instance() {
 System::System()
     : fileJobs(loop, fileTask),
       workJobs(loop, workTask),
-      power({events, scheduler, fileJobs, workJobs, settings, time, files, audio, alarms, notifications, wifi, bluetooth, motion, display, touch,
+      radioJobs(loop, radioTask),
+      power({events, scheduler, fileJobs, workJobs, radioJobs, settings, time, files, audio, alarms, notifications, wifi, bluetooth, motion, display, touch,
              buttons, powerChip}) {}
 
 void System::begin() {
@@ -40,10 +43,13 @@ void System::begin() {
   logInfo("system", "%s %s, last reset: %s", firmwareName, firmwareVersion, systeminfo::resetReason());
 
   systeminfo::seedRandom();
-  systeminfo::allowLongBackgroundWork();
+  systeminfo::keepInternalMemoryFree();
   settings.begin();
+  crashReport = systeminfo::takeCrashReport();
+  if (!crashReport.empty()) logError("system", "the last session ended in a crash\n%s", crashReport.c_str());
   fileJobs.begin();
   workJobs.begin();
+  radioJobs.begin();
 
   display.begin();
   touch.begin([this] { loop.wakeFromInterrupt(); });
@@ -65,7 +71,9 @@ void System::begin() {
   motion.begin();
   wifi.begin();
   bluetooth.begin();
+  web.begin();
   media.begin();
+  recorder.begin();
 
   buttons.begin([this](ButtonId id, ButtonGesture gesture) { loop.post([this, id, gesture] { pressButton(id, gesture); }); },
                 [this] {
@@ -84,10 +92,12 @@ void System::begin() {
   power.onShutdown([this] {
     media.stop();
     video.close();
+    recorder.finishNow();
     apps.saveSession();
   });
   apps.begin();
   shell.begin();
+  orientation.begin([this](ScreenOrientation turned) { turnScreen(turned); });
   if (retained.magic == sleepcontrol::retainedMagic) apps.restoreSession();
   logInfo("system", "ready after %u ms, %u KB internal and %u KB PSRAM free", static_cast<unsigned>(uptimeMs()),
           static_cast<unsigned>(systeminfo::internalMemory().free / 1024), static_cast<unsigned>(systeminfo::largeMemory().free / 1024));
@@ -105,7 +115,8 @@ void System::beginGraphics() {
   lv_display_set_user_data(output, &display);
   lv_display_set_flush_cb(output, [](lv_display_t* source, const lv_area_t* area, uint8_t* pixels) {
     static_cast<Display*>(lv_display_get_user_data(source))
-        ->startFlush(area->x1, area->y1, lv_area_get_width(area), lv_area_get_height(area), reinterpret_cast<const uint16_t*>(pixels));
+        ->startFlush({area->x1, area->y1, lv_area_get_width(area), lv_area_get_height(area)}, reinterpret_cast<uint16_t*>(pixels),
+                     static_cast<ScreenOrientation>(lv_display_get_rotation(source)));
   });
   lv_display_set_flush_wait_cb(output, [](lv_display_t* source) { static_cast<Display*>(lv_display_get_user_data(source))->waitForFlush(); });
   // The CO5300 only accepts areas that start on even and end on odd coordinates.
@@ -141,6 +152,12 @@ void System::beginGraphics() {
   Theme::instance().begin(settings.get().accent, settings.get().animations);
 }
 
+void System::turnScreen(ScreenOrientation orientation) {
+  layout::setSize(isLandscape(orientation));
+  lv_display_set_rotation(lv_display_get_default(), static_cast<lv_display_rotation_t>(orientation));
+  ui::applyFits();
+}
+
 void System::runOnce(uint32_t longestWaitMs) {
   loop.drain();
   scheduler.run(time.nowUtcMs());
@@ -166,7 +183,12 @@ void System::runOnce(uint32_t longestWaitMs) {
 }
 
 void System::run() {
-  for (;;) runOnce(waitForever);
+  // If the interface ever stops for good, a restart with a crash report beats a frozen watch.
+  systeminfo::watchThisTask();
+  for (;;) {
+    systeminfo::feedWatchdog();
+    runOnce(waitForever);
+  }
 }
 
 void System::checkCard() {
@@ -247,6 +269,7 @@ void System::perform(ButtonAction action) {
 void System::factoryReset(bool eraseCard) {
   media.stop();
   video.close();
+  recorder.finishNow();
   apps.home();
   fileJobs.submit(
       [this, eraseCard] {
@@ -259,6 +282,7 @@ void System::factoryReset(bool eraseCard) {
       [this] {
         wifi.forgetAll();
         motion.clearCalibration();
+        GameRecords::eraseAll();
         settings.reset();
         systeminfo::restart();
       });

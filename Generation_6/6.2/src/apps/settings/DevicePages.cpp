@@ -252,6 +252,9 @@ void AboutPage::build() {
   addRow(icons::crosshair, "Touch controller", [this] { return std::string(system().touch.controllerName()); });
   addRow(icons::clock, "Running for", [] { return formatDuration(uptimeMs()); });
   addRow(icons::restart, "Last start", [] { return std::string(systeminfo::resetReason()); });
+  if (!system().lastCrash().empty()) {
+    ui::listRow(list, icons::warning, "Crash report", "From before the last start", [this] { ui::dialogs::message("Crash report", system().lastCrash()); });
+  }
   addRow(icons::database, "Internal RAM", [] { return usage(systeminfo::internalMemory()); });
   addRow(icons::database, "PSRAM", [] { return usage(systeminfo::largeMemory()); });
   addRow(icons::grid, "Interface memory", [] {

@@ -100,6 +100,14 @@ A `Page` adds `build()`, `onShow()`, `onHide()`, `onEvent()` and `onBack()`. Ret
 
 **Repeating work:** `every(1000, [this] { update(); });` runs only while the page is visible and the screen is on.
 
+**Turning the watch:** flexible layouts adapt by themselves. For the rest, arrange widgets in a function that runs now and after each turn. `layout::width`, `layout::height` and `layout::isLandscape()` are current when it runs.
+
+```cpp
+ui::fit(chart, [this] { lv_obj_set_size(chart, layout::width - 40, layout::isLandscape() ? 180 : 260); });
+```
+
+A page that must not turn calls `lockOrientation(OrientationLock::Portrait)` (or `Landscape`, `SteadyLandscape`, `Current`) in `build()`. The lock ends with the page.
+
 **Slow work**, without freezing the interface:
 
 ```cpp
@@ -113,6 +121,16 @@ inBackground(system().workJobs, [result] { *result = compute(); },
 ```cpp
 const AppRegistration registration({"plotter", "Plotter", icons::graph, 210, [] { return std::make_unique<PlotterApp>(); },
                                     {{"gcode", FileKind::Text}}});
+```
+
+An application that can also edit a type lists it in the registration's `editedTypes`; the file menu then offers *Edit*. `SaveAsPage` in `src/apps/files/` lets the user choose a folder and a name.
+
+**The internet**, with certificates checked, limits on size and time, and cancelling when the page closes:
+
+```cpp
+HttpRequest wanted;
+wanted.url = "https://example.com/data.json";
+request = system().web.get(wanted, [this](const WebResponse& response) { show(response); });  // Keep request in a member.
 ```
 
 **Asking the user:** `ui::dialogs::` has `confirm`, `choose`, `pick`, `enterText`, `enterNumber`, `enterTime`, `enterDuration`, `enterDate`, `message` and `Progress`.

@@ -11,8 +11,6 @@ namespace cyborg {
 namespace {
 
 constexpr uint32_t curveColors[] = {0x22D3EE, 0xFFB52E, 0x4ADE80, 0xF471B5, 0xA78BFA, 0xFF6B6B};
-constexpr int width = layout::width;
-constexpr int height = layout::height;
 constexpr double gridSpacing = 74;
 constexpr float curveThickness = 3.4f;
 constexpr double narrowestPixel = 1e-9;
@@ -45,40 +43,35 @@ GraphPage::~GraphPage() {
 
 void GraphPage::build() {
   plane = ui::box(content());
-  lv_obj_set_size(plane, width, height);
+  lv_obj_set_size(plane, LV_PCT(100), LV_PCT(100));
   lv_obj_add_flag(plane, LV_OBJ_FLAG_CLICKABLE);
   ui::on(plane, LV_EVENT_DRAW_MAIN, [this](lv_event_t* event) { drawGrid(event); });
   image = lv_image_create(plane);
   lv_obj_set_style_blend_mode(image, LV_BLEND_MODE_ADDITIVE, 0);
   lv_obj_add_flag(image, LV_OBJ_FLAG_HIDDEN);
   overlay = ui::box(plane);
-  lv_obj_set_size(overlay, width, height);
+  lv_obj_set_size(overlay, LV_PCT(100), LV_PCT(100));
   ui::on(overlay, LV_EVENT_DRAW_MAIN, [this](lv_event_t* event) { drawLabels(event); });
   for (const lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST}) {
     ui::on(plane, code, [this, code](lv_event_t*) { handlePress(code); });
   }
 
   lv_obj_t* top = ui::row(content(), 4);
-  lv_obj_set_width(top, 300);
+  lv_obj_set_width(top, 312);
   lv_obj_align(top, LV_ALIGN_TOP_MID, 0, 12);
   lv_obj_t* bottom = ui::row(content(), 4);
   lv_obj_set_width(bottom, 270);
   lv_obj_align(bottom, LV_ALIGN_BOTTOM_MID, 0, -12);
-  const auto tool = [](lv_obj_t* parent, const char* icon, ui::Action action) {
-    lv_obj_t* button = ui::iconButton(parent, icon, ui::ButtonLook::Secondary, std::move(action), 54);
-    lv_obj_set_style_bg_opa(button, LV_OPA_80, 0);
-    return button;
-  };
-  tool(top, icons::chevronLeft, [this] { back(); });
-  tool(top, icons::equation, [this] { app().show<GraphFunctionsPage>(state); });
-  traceButton = tool(top, icons::crosshair, [this] {
+  ui::floatingBackButton(top, [this] { back(); });
+  ui::floatingButton(top, icons::equation, [this] { app().show<GraphFunctionsPage>(state); });
+  traceButton = ui::floatingButton(top, icons::crosshair, [this] {
     isTracing = !isTracing;
     ui::setLook(traceButton, isTracing ? ui::ButtonLook::Primary : ui::ButtonLook::Secondary);
     traceX = state.view.centreX;
     updateReadout();
     lv_obj_invalidate(overlay);
   });
-  tool(top, icons::more, [this] {
+  ui::floatingButton(top, icons::more, [this] {
     ui::dialogs::choose("Graph", {{icons::home, "Reset view", [this] { fitView(); }},
                                   {icons::ruler, "Set the range", [this] { editRange(); }},
                                   {icons::rotate, state.graphAngles == AngleMode::Radians ? "Use degrees" : "Use radians", [this] {
@@ -86,17 +79,24 @@ void GraphPage::build() {
                                      requestPicture();
                                    }}});
   });
-  tool(bottom, icons::minus, [this] { zoom(zoomStep, width / 2, height / 2); });
+  ui::floatingButton(bottom, icons::minus, [this] { zoom(zoomStep, width / 2, height / 2); });
   readout = ui::label(bottom, "", fonts::caption, colors::text);
   ui::grow(readout);
   lv_obj_set_style_text_align(readout, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_bg_color(readout, color(colors::background), 0);
   lv_obj_set_style_bg_opa(readout, LV_OPA_70, 0);
   lv_obj_set_style_radius(readout, 12, 0);
-  tool(bottom, icons::plus, [this] { zoom(1 / zoomStep, width / 2, height / 2); });
+  ui::floatingButton(bottom, icons::plus, [this] { zoom(1 / zoomStep, width / 2, height / 2); });
 }
 
 // ---- Picture ----
+
+void GraphPage::onTurn() {
+  // Keeps the scale; the picture shows more to the sides and less above.
+  width = layout::width;
+  height = layout::height;
+  requestPicture();
+}
 
 void GraphPage::requestPicture() {
   parsed.clear();
@@ -121,7 +121,7 @@ void GraphPage::requestPicture() {
   }
   inBackground(
       system().workJobs,
-      [picture = working, curves, angles = state.graphAngles] {
+      [picture = working, curves, angles = state.graphAngles, width = width, height = height] {
         const size_t size = static_cast<size_t>(width) * height;
         HeapArray<uint8_t> coverage = allocateLarge<uint8_t>(size);
         picture->pixels = allocateLarge<uint16_t>(size);

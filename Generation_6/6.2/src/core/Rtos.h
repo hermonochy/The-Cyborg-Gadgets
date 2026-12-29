@@ -91,6 +91,9 @@ struct TaskConfig {
 bool startTask(const TaskConfig& config, std::function<void()> body);
 
 void sleepMs(uint32_t milliseconds);
+// Call often from long calculations. Now and then it gives lower-priority tasks a turn, so that saving files goes on
+// and the idle watchdog of core 0 stays quiet.
+void breathe();
 uint32_t uptimeMs();
 int64_t uptimeUs();
 

@@ -1,15 +1,21 @@
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdlib>
+#include <thread>
 
 #include "../../src/media/AviReader.h"
 #include "../../src/media/BlockScaler.h"
+#include "../../src/media/HalfRate.h"
 #include "../../src/media/ImageDecoder.h"
 #include "../../src/media/JpegFrame.h"
+#include "../../src/media/JpegHeader.h"
 #include "../../src/media/Resampler.h"
 #include "../../src/media/WavRecorder.h"
 #include "../../src/services/MediaPlayer.h"
 #include "../../src/services/VideoPlayer.h"
 #include "../host/HostState.h"
+#include "Bench.h"
 #include "Check.h"
 
 using namespace cyborg;
@@ -167,19 +173,75 @@ TEST(blockScaling) {
   EQUAL(fitInside(320, 180, 410, 502).height, 230);
   EQUAL(fitInside(180, 320, 410, 502).height, 502);
   // Every target pixel must be written exactly from its nearest source, upright and turned.
-  for (const bool turned : {false, true}) {
+  for (const int degrees : {0, 90, 180, 270}) {
     BlockScaler scaler;
+    const bool turned = degrees % 180 != 0;
     const int width = turned ? 14 : 22, height = turned ? 22 : 14;
-    scaler.configure(16, 10, width, height, turned);
+    scaler.configure(16, 10, degrees, {{width, height}, 0, 0, {width, height}});
     std::vector<uint16_t> source(160), frame(width * height, 0xFFFF);
     for (int index = 0; index < 160; ++index) source[index] = static_cast<uint16_t>(index);
     for (int y = 0; y < 10; y += 8) {
       for (int x = 0; x < 16; x += 8) scaler.place(&source[y * 16 + x], x, y, 8, std::min(8, 10 - y), 16, frame.data());
     }
     CHECK(std::find(frame.begin(), frame.end(), 0xFFFF) == frame.end());
-    EQUAL(frame[turned ? width - 1 : 0], 0);
-    EQUAL(frame[turned ? (height - 1) * width : width * height - 1], 159);
+    // Where the first and the last source pixel have to be.
+    const int first = degrees == 0 ? 0 : degrees == 90 ? width - 1 : degrees == 180 ? width * height - 1 : (height - 1) * width;
+    EQUAL(frame[first], 0);
+    EQUAL(frame[width * height - 1 - first], 159);
   }
+}
+
+TEST(picturePlacement) {
+  const auto shape = [](const Placement& p) { return static_cast<double>(p.scaled.width) / p.scaled.height; };
+  struct Case {
+    double width, height;
+  };
+  for (const Case& picture : {Case{1920, 1080}, Case{1080, 1920}, Case{640, 480}, Case{410, 502}, Case{502, 410}, Case{2.35 * 200, 200}, Case{16, 9}}) {
+    for (const auto& [boundsWidth, boundsHeight] : {std::pair{410, 502}, std::pair{502, 410}}) {
+      const Placement fit = placePicture(picture.width, picture.height, boundsWidth, boundsHeight, PictureFit::Fit);
+      NEAR(shape(fit), picture.width / picture.height, 0.03);
+      CHECK(fit.shown.width <= boundsWidth && fit.shown.height <= boundsHeight);
+      CHECK(fit.shown.width == boundsWidth || fit.shown.height == boundsHeight);
+      CHECK(fit.cropX == 0 && fit.cropY == 0);
+      const Placement fill = placePicture(picture.width, picture.height, boundsWidth, boundsHeight, PictureFit::Fill);
+      NEAR(shape(fill), picture.width / picture.height, 0.03);
+      EQUAL(fill.shown.width, boundsWidth);
+      EQUAL(fill.shown.height, boundsHeight);
+      const Placement original = placePicture(picture.width, picture.height, boundsWidth, boundsHeight, PictureFit::Original);
+      EQUAL(original.scaled.width, static_cast<int>(picture.width) & ~1);
+      CHECK(original.shown.width <= boundsWidth && original.shown.height <= boundsHeight);
+      for (const Placement& p : {fit, fill, original}) CHECK(p.shown.width % 2 == 0 && p.shown.height % 2 == 0);
+    }
+  }
+  // The middle stays in the middle when the edges are cut off.
+  BlockScaler scaler;
+  scaler.configure(100, 50, 0, placePicture(100, 50, 40, 50, PictureFit::Fill));
+  std::vector<uint16_t> source(5000), frame(40 * 50, 0xFFFF);
+  for (int index = 0; index < 5000; ++index) source[index] = static_cast<uint16_t>(index % 100);
+  scaler.place(source.data(), 0, 0, 100, 50, 100, frame.data());
+  EQUAL(frame[0], 30);
+  EQUAL(frame[39], 69);
+}
+
+TEST(videoShape) {
+  // Files whose pixels are not square, and one with a wrong size in its header.
+  struct Case {
+    const char* name;
+    double shape;
+  };
+  for (const Case& item : {Case{"pcm.avi", 16.0 / 9}, Case{"anamorphic.avi", 16.0 / 9}, Case{"tall.avi", 9.0 / 16}, Case{"badheader.avi", 16.0 / 9}}) {
+    AviReader reader;
+    CHECK(reader.open(media().files.open(std::string("/sdcard/") + item.name)) == AviError::None);
+    NEAR(reader.info().displayWidth() / reader.info().displayHeight(), item.shape, 0.02);
+    EQUAL(reader.next().frame, 0u);
+  }
+  const uint8_t sideways[] = {0xFF, 0xD8, 0xFF, 0xE1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0,
+                              0, 0, 0, 0, 0xFF, 0xC0, 0, 17, 8, 0, 90, 0, 160, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1};
+  const JpegHeader header = readJpegHeader(sideways, sizeof(sideways));
+  EQUAL(header.width, 160);
+  EQUAL(header.height, 90);
+  EQUAL(header.clockwiseDegrees, 90);
+  CHECK(!readJpegHeader(sideways, 3).isValid());
 }
 
 TEST(aviHeadersAndChunks) {
@@ -194,7 +256,7 @@ TEST(aviHeadersAndChunks) {
   uint32_t frames = 0, soundBytes = 0;
   JpegFrame jpeg;
   BlockScaler scaler;
-  scaler.configure(320, 180, 410, 230, false);
+  scaler.configure(320, 180, 0, placePicture(320, 180, 410, 502, PictureFit::Fit));
   std::vector<uint16_t> frame(410 * 230);
   std::vector<uint8_t> data(100000);
   for (AviChunk chunk = reader.next(); chunk.kind != AviChunkKind::End; chunk = reader.next()) {
@@ -222,4 +284,68 @@ TEST(aviHeadersAndChunks) {
   CHECK(!cut.canSeek());
   while (cut.next().kind != AviChunkKind::End) {
   }
+}
+
+TEST(halvingTheSampleRate) {
+  constexpr double pi = 3.14159265358979;
+  const auto levelAfter = [&](double frequency) {
+    HalfRate half;
+    std::vector<int16_t> samples(8820);
+    for (size_t index = 0; index < samples.size(); ++index) samples[index] = static_cast<int16_t>(10000 * std::sin(2 * pi * frequency * index / 44100));
+    const size_t count = half.process(samples.data(), samples.size(), samples.data());
+    EQUAL(count, samples.size() / 2);
+    double sum = 0;
+    for (size_t index = 100; index < count; ++index) sum += static_cast<double>(samples[index]) * samples[index];
+    return std::sqrt(2 * sum / static_cast<double>(count - 100));
+  };
+  NEAR(levelAfter(1000), 10000, 150);
+  NEAR(levelAfter(5000), 10000, 500);
+  CHECK(levelAfter(17000) < 60);  // Would otherwise come back as a tone at 5 kHz.
+}
+
+TEST(recordingsInEveryQuality) {
+  Bench& bench = newBench();
+  host::state().cardInserted = true;
+  bench.files.pollCard();
+  bench.audio.begin();
+  for (int quality = 0; quality < recordingQualityCount; ++quality) {
+    const RecordingFormat& format = formatOf(static_cast<RecordingQuality>(quality));
+    WavRecorder recorder(bench.files, bench.audio);
+    std::atomic<bool> hasEnded{false};
+    CHECK(recorder.start("/sdcard/test.wav", static_cast<RecordingQuality>(quality), UINT64_MAX, [&](const char* problem) {
+      CHECK(problem == nullptr);
+      hasEnded = true;
+    }));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    CHECK(!recorder.recentPeaks(50).empty());
+    recorder.setPaused(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    const uint32_t atPause = recorder.recordedMs();
+    std::this_thread::sleep_for(std::chrono::milliseconds(120));
+    NEAR(recorder.recordedMs(), atPause, 60);
+    recorder.setPaused(false);
+    recorder.stop();
+    recorder.waitUntilWritten();
+    CHECK(hasEnded);
+    const auto decoder = openAudio(bench.files, "/sdcard/test.wav");
+    CHECK(decoder != nullptr);
+    if (!decoder) continue;
+    EQUAL(decoder->info().sampleRate, format.sampleRate);
+    EQUAL(decoder->info().channels, format.channels);
+    CHECK(decoder->info().durationMs > 100);
+  }
+  // Running out of room ends the recording and keeps what fits.
+  WavRecorder recorder(bench.files, bench.audio);
+  std::string problem;
+  std::atomic<bool> hasEnded{false};
+  CHECK(recorder.start("/sdcard/full.wav", RecordingQuality::Stereo, 60000, [&](const char* text) {
+    problem = text ? text : "";
+    hasEnded = true;
+  }));
+  for (int wait = 0; wait < 300 && !hasEnded; ++wait) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  EQUAL(problem, std::string("The storage is full"));
+  recorder.stop();
+  FileInfo info;
+  CHECK(bench.files.info("/sdcard/full.wav", info) == FileError::None && info.size <= 60000 && info.size > 20000);
+  CHECK(openAudio(bench.files, "/sdcard/full.wav") != nullptr);
 }

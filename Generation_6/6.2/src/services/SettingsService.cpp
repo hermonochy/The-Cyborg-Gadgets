@@ -21,8 +21,12 @@ void forEachField(Settings& settings, Visitor&& visit) {
   visit("accent", settings.accent);
   visit("animations", settings.animations);
   visit("watchFace", settings.watchFace);
+  visit("rotation", settings.rotationMode);
+  visit("lockedEdge", settings.lockedOrientation);
   visit("mediaVolume", settings.mediaVolume);
   visit("alarmVolume", settings.alarmVolume);
+  visit("gameVolume", settings.gameVolume);
+  visit("gameMuted", settings.gameMuted);
   visit("uiSounds", settings.interfaceSounds);
   visit("haptics", settings.hapticFeedback);
   visit("silent", settings.silentMode);

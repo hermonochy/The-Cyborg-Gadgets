@@ -26,24 +26,26 @@ class VideoPage : public Page {
 
   void build() override {
     lv_obj_t* stage = ui::box(content());
-    lv_obj_set_size(stage, layout::width, layout::height);
+    lv_obj_set_size(stage, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(stage, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(stage, LV_OPA_COVER, 0);
     ui::onClick(stage, [this] { setControlsVisible(lv_obj_has_flag(controls, LV_OBJ_FLAG_HIDDEN)); });
     picture = lv_image_create(stage);
     lv_obj_center(picture);
     lv_obj_add_flag(picture, LV_OBJ_FLAG_HIDDEN);
 
     controls = ui::box(content());
-    lv_obj_set_size(controls, layout::width, layout::height);
+    lv_obj_set_size(controls, LV_PCT(100), LV_PCT(100));
     lv_obj_t* top = ui::row(controls, 8);
     lv_obj_set_width(top, 310);
     lv_obj_align(top, LV_ALIGN_TOP_MID, 0, 14);
-    tool(top, icons::chevronLeft, [this] { back(); });
+    ui::floatingBackButton(top, [this] { back(); });
     lv_obj_t* name = ui::label(top, title(), fonts::caption);
     ui::grow(name);
     lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_height(name, lv_font_get_line_height(fonts::caption));
     lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
-    tool(top, icons::more, [this] { showMenu(); });
+    ui::floatingButton(top, icons::more, [this] { showMenu(); });
 
     lv_obj_t* bottom = ui::column(controls, 8);
     lv_obj_set_width(bottom, 334);
@@ -65,22 +67,24 @@ class VideoPage : public Page {
       player().seek(static_cast<uint32_t>(static_cast<uint64_t>(lv_slider_get_value(seekBar)) * player().durationMs() / 1000));
     });
     lv_obj_t* buttons = ui::row(bottom, 4);
-    mute = tool(buttons, icons::volume, [this] {
+    mute = ui::floatingButton(buttons, icons::volume, [this] {
       system().audio.setMediaMuted(!system().audio.isMediaMuted());
       update();
     });
-    tool(buttons, icons::rewind, [this] { skip(-static_cast<int64_t>(skipMs)); });
+    ui::floatingButton(buttons, icons::rewind, [this] { skip(-static_cast<int64_t>(skipMs)); });
     toggle = ui::iconButton(buttons, icons::pause, ui::ButtonLook::Primary, [this] {
       player().state() == VideoState::Playing ? player().pause() : player().resume();
     }, 76);
-    tool(buttons, icons::forward, [this] { skip(skipMs); });
-    tool(buttons, icons::expand, [this] {
-      isTurned = !isTurned;
-      open(player().positionMs());
+    ui::floatingButton(buttons, icons::forward, [this] { skip(skipMs); });
+    ui::floatingButton(buttons, icons::rotate, [this] {
+      isLandscapeForced = !isLandscapeForced;
+      lockOrientation(isLandscapeForced ? OrientationLock::Landscape : layout::isLandscape() ? OrientationLock::Portrait : OrientationLock::None);
     });
     every(200, [this] { tick(); });
-    open(0);
+    open();
   }
+
+  void onTurn() override { player().setView(view()); }
 
   void onHide() override {
     player().pause();
@@ -89,28 +93,19 @@ class VideoPage : public Page {
 
   void onEvent(const Event& event) override {
     if (event.type != EventType::VideoChanged) return;
-    if (resumeAtMs > 0 && player().state() == VideoState::Playing) player().seek(std::exchange(resumeAtMs, 0));
     update();
   }
 
  private:
   VideoPlayer& player() { return system().video; }
 
-  static lv_obj_t* tool(lv_obj_t* parent, const char* icon, ui::Action action) {
-    lv_obj_t* button = ui::iconButton(parent, icon, ui::ButtonLook::Secondary, std::move(action), 54);
-    lv_obj_set_style_bg_opa(button, LV_OPA_80, 0);
-    return button;
-  }
+  VideoView view() const { return {layout::width, layout::height, fit}; }
 
-  // Turned by a quarter, wide pictures fill the length of the screen.
-  void open(uint32_t startMs) {
-    lv_obj_add_flag(picture, LV_OBJ_FLAG_HIDDEN);
-    lv_image_cache_drop(&source);
-    resumeAtMs = startMs;
+  void open() {
     if (status) lv_obj_delete(status);
     status = ui::busySpinner(content());
     lv_obj_center(status);
-    player().open(path, layout::width, layout::height, isTurned, whileAlive([this] { showFrame(); }));
+    player().open(path, view(), whileAlive([this] { showFrame(); }));
     shownAtMs = lv_tick_get();
   }
 
@@ -125,7 +120,7 @@ class VideoPage : public Page {
     source.header.stride = static_cast<uint16_t>(frame.width * 2);
     source.data_size = static_cast<uint32_t>(frame.width) * frame.height * 2;
     source.data = reinterpret_cast<const uint8_t*>(frame.pixels);
-    if (lv_image_get_src(picture) != &source || lv_obj_get_width(picture) != frame.width) lv_image_set_src(picture, &source);
+    if (lv_image_get_src(picture) != &source || lv_obj_get_width(picture) != frame.width || lv_obj_get_height(picture) != frame.height) lv_image_set_src(picture, &source);
     lv_obj_remove_flag(picture, LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(picture);
   }
@@ -144,10 +139,19 @@ class VideoPage : public Page {
 
   void showMenu() {
     const std::string volume = "Volume " + std::to_string(system().settings.get().mediaVolume) + "%";
-    ui::dialogs::choose(title(), {{icons::plus, volume + ", louder", [this] { changeVolume(10); }},
+    static constexpr const char* fitNames[] = {"Picture: fit", "Picture: fill, edges cut off", "Picture: original size"};
+    ui::dialogs::choose(title(), {{icons::expand, fitNames[static_cast<int>(fit)], [this] { chooseFit(); }},
+                                  {icons::plus, volume + ", louder", [this] { changeVolume(10); }},
                                   {icons::minus, volume + ", quieter", [this] { changeVolume(-10); }},
                                   {icons::stop, "Stop", [this] { back(); }},
                                   {icons::info, "Playback details", [this] { showDetails(); }}});
+  }
+
+  void chooseFit() {
+    ui::dialogs::pick("Picture size", {"Fit: all of the picture", "Fill: no black bars", "Original: dot for dot"}, static_cast<int>(fit), [this](int index) {
+      fit = static_cast<PictureFit>(index);
+      player().setView(view());
+    });
   }
 
   void changeVolume(int amount) {
@@ -159,7 +163,8 @@ class VideoPage : public Page {
     const AviInfo info = player().info();
     const VideoStatistics played = player().statistics();
     char text[200];
-    snprintf(text, sizeof(text), "%d × %d, %.1f pictures per second\n%s\nShown %u, skipped %u\n%u ms to decode one", info.width, info.height,
+    snprintf(text, sizeof(text), "%d × %d, shown as %.2f to 1\n%.1f pictures per second\n%s\nShown %u, skipped %u\n%u ms to decode one", info.width, info.height,
+             info.height > 0 ? info.displayWidth() / info.displayHeight() : 0.0,
              info.microsecondsPerFrame > 0 ? 1e6 / info.microsecondsPerFrame : 0.0, info.hasAudio ? "With sound" : "No sound", static_cast<unsigned>(played.shown),
              static_cast<unsigned>(played.dropped), static_cast<unsigned>(played.averageDecodeMs));
     ui::dialogs::message(title(), text);
@@ -205,8 +210,8 @@ class VideoPage : public Page {
   }
 
   std::string path;
-  bool isTurned = false;
-  uint32_t resumeAtMs = 0;
+  bool isLandscapeForced = false;
+  PictureFit fit = PictureFit::Fit;
   uint32_t shownAtMs = 0;
   lv_image_dsc_t source{};
   PowerService::KeepAwake awake;

@@ -123,6 +123,7 @@ class FileService {
   FileError read(const std::string& path, LargeVector<char>& content, size_t limit);
   // Writes a temporary file and swaps it in, so a power cut leaves either the old or the new content.
   FileError replaceContent(const std::string& path, const char* data, size_t length);
+  FileError replaceContent(const std::string& path, const std::function<bool(OpenFile&)>& write);
 
   Lease lease(const std::string& path);
   bool isLeased(const std::string& path) const;  // Also true for a folder that holds a leased file.

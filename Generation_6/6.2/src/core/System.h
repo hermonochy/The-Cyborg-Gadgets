@@ -20,11 +20,14 @@
 #include "../services/MetronomeService.h"
 #include "../services/MotionService.h"
 #include "../services/NotificationService.h"
+#include "../services/OrientationService.h"
 #include "../services/PowerService.h"
+#include "../services/RecorderService.h"
 #include "../services/SettingsService.h"
 #include "../services/TimeService.h"
 #include "../services/TimerService.h"
 #include "../services/VideoPlayer.h"
+#include "../services/WebService.h"
 #include "../services/WifiService.h"
 #include "../ui/Shell.h"
 #include "AppManager.h"
@@ -53,6 +56,7 @@ class System {
   Scheduler scheduler;
   JobRunner fileJobs;  // Everything that changes the user's files, in order.
   JobRunner workJobs;  // Calculations, decoding and other short work.
+  JobRunner radioJobs;  // Calls into the Wi-Fi and Bluetooth drivers, which may take seconds.
 
   I2cBus i2c;
   Display display;
@@ -78,23 +82,30 @@ class System {
   CalendarService calendar{events, scheduler, time, notifications, store};
   MetronomeService metronome{events, audio};
   MotionService motion{events, settings, imu};
-  WifiService wifi{loop, events, workJobs, scheduler, settings, time};
-  BluetoothService bluetooth{loop, events, workJobs, settings};
+  OrientationService orientation{events, settings, motion};
+  WifiService wifi{loop, events, radioJobs, scheduler, settings, time};
+  BluetoothService bluetooth{loop, events, radioJobs, settings};
   PowerService power;
+  WebService web{loop, events, time, wifi, power};
   MediaPlayer media{loop, events, workJobs, files, audio, power};
   VideoPlayer video{loop, events, workJobs, files, audio};
+  RecorderService recorder{loop, events, workJobs, files, audio, media, notifications, power, time, store};
 
   Shell shell{*this};
   AppManager apps{*this};
 
+  const std::string& lastCrash() const { return crashReport; }  // From before this start; usually empty.
+
  private:
   System();
   void beginGraphics();
+  void turnScreen(ScreenOrientation orientation);
   void perform(ButtonAction action);
   void checkCard();
 
   EventBus::Subscription subscription;
   uint32_t cardCheckedAtMs = 0;
+  std::string crashReport;
 };
 
 }  // namespace cyborg

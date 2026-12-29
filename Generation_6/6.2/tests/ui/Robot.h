@@ -5,7 +5,7 @@
 #include <functional>
 #include <string>
 
-#include "../../src/core/System.h"
+#include "../../src/AppKit.h"
 #include "../host/HostState.h"
 
 // Drives the whole system the way a person would: with taps, swipes and buttons, looking at the screen.
@@ -18,7 +18,9 @@ void run(int milliseconds);  // Simulated time, much faster than real time.
 void runRealTime(int milliseconds);  // For anything timed by the sound output.
 bool waitFor(const std::function<bool()>& condition, int longestMs = 5000);
 
-void tap(int x, int y);
+void turn(cyborg::ScreenOrientation orientation);  // Holds the watch with that edge up.
+
+void tap(int x, int y);  // Positions count in the picture as it is seen, however the watch is held.
 void hold(int x, int y, int milliseconds = 700);
 void drag(int fromX, int fromY, int toX, int toY, int milliseconds = 200);
 bool tapText(const std::string& text, int occurrence = 0);  // Scrolls to it when needed. False when it is not there.

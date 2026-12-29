@@ -30,6 +30,15 @@ bool startTask(const TaskConfig& config, std::function<void()> body) {
 
 void sleepMs(uint32_t milliseconds) { vTaskDelay(pdMS_TO_TICKS(milliseconds)); }
 
+void breathe() {
+  static constexpr uint32_t longestStretchMs = 300;
+  thread_local uint32_t lastRestMs = 0;
+  const uint32_t now = uptimeMs();
+  if (now - lastRestMs < longestStretchMs) return;
+  sleepMs(2);
+  lastRestMs = uptimeMs();
+}
+
 uint32_t uptimeMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
 
 int64_t uptimeUs() { return esp_timer_get_time(); }

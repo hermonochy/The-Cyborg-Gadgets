@@ -26,6 +26,7 @@ ChannelGain gainWhileActive(AudioChannel channel, bool effectActive, bool alertA
     case AudioChannel::Metronome:
       return {alertActive ? 0.0f : 1.0f, true};
     case AudioChannel::Media:
+    case AudioChannel::Game:
       if (alertActive) return {0.0f, false};
       return {effectActive ? duckedGain : 1.0f, true};
   }
@@ -65,7 +66,7 @@ void AudioService::playTone(float frequency, uint32_t milliseconds, float level)
 }
 
 void AudioService::playEffect(SoundEffect effect) {
-  if (settings.get().silentMode) return;
+  if (settings.get().silentMode || capturing) return;  // A recording should not contain the watch's own clicks.
   switch (effect) {
     case SoundEffect::Tap:
       if (settings.get().interfaceSounds) playTone(1800, 12, 0.2f);
@@ -85,7 +86,8 @@ void AudioService::playEffect(SoundEffect effect) {
 float AudioService::volumeOf(AudioChannel channel) const {
   const SystemSettings& current = settings.get();
   if (channel == AudioChannel::Media && mediaMuted) return 0;
-  const float slider = (channel == AudioChannel::Alert ? current.alarmVolume : current.mediaVolume) / 100.0f;
+  if (channel == AudioChannel::Game && current.gameMuted) return 0;
+  const float slider = (channel == AudioChannel::Alert ? current.alarmVolume : channel == AudioChannel::Game ? current.gameVolume : current.mediaVolume) / 100.0f;
   return slider * slider;  // Closer to perceived loudness than a straight line.
 }
 

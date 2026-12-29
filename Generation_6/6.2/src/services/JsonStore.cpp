@@ -45,6 +45,12 @@ void JsonStore::saveNow(const char* name, const JsonDocument& document) {
   files.replaceContent(pathOf(name), text.data(), text.size());
 }
 
+bool JsonStore::contains(const char* name) const { return access(pathOf(name).c_str(), F_OK) == 0; }
+
+void JsonStore::erase(const char* name) {
+  jobs.submit([path = pathOf(name)] { unlink(path.c_str()); });
+}
+
 void JsonStore::eraseAll() {
   DirectoryListing listing;
   const std::string folder = std::string(InternalFlash::mountPoint) + systemFolder;

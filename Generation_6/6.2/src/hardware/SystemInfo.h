@@ -34,11 +34,17 @@ uint32_t firmwareSlotBytes();
 std::string chipDescription();
 std::string frameworkVersion();
 const char* resetReason();
+bool lastResetWasLowVoltage();
+// What the crash report in flash says, for a serial log or the About page. Reading it erases it.
+std::string takeCrashReport();
+// Restarts the watch, leaving such a report, when the calling task does not call feedWatchdog() for ten seconds.
+void watchThisTask();
+void feedWatchdog();
+// Leaves internal RAM to the radios, which can use nothing else.
+void keepInternalMemoryFree();
 std::vector<TaskUsage> tasks();
 void seedRandom();
 void fillRandom(void* buffer, size_t length);
-// Arduino restarts the chip when core 0 has no idle moment for five seconds. Decoding a large picture may take longer.
-void allowLongBackgroundWork();
 [[noreturn]] void restart();
 
 }  // namespace systeminfo

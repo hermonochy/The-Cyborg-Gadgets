@@ -50,12 +50,12 @@ void BrowserPage::build() {
                       })};
   pathLabel = ui::label(content(), "", fonts::caption, colors::muted);
   lv_obj_set_pos(pathLabel, layout::margin + 6, 0);
-  lv_obj_set_width(pathLabel, layout::width - 2 * layout::margin - 12);
+  lv_obj_set_width(pathLabel, LV_PCT(89));
   lv_label_set_long_mode(pathLabel, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_height(pathLabel, lv_font_get_line_height(fonts::caption));
   lv_obj_t* body = ui::box(content());
   lv_obj_set_pos(body, 0, pathHeight);
-  lv_obj_set_size(body, layout::width, layout::height - layout::contentTop - pathHeight);
+  ui::fit(body, [body] { lv_obj_set_size(body, layout::width, layout::height - layout::contentTop - pathHeight); });
   list = std::make_unique<ui::VirtualList>(
       body, [this](const ui::ListRow& row, size_t index) { fillRow(row, index); }, [this](size_t index) { tap(index); },
       [this](size_t index) { showContextMenu(index); });
@@ -248,6 +248,13 @@ void BrowserPage::showContextMenu(size_t index) {
          enterName("New name", name, [path](FileService& files, const std::string& entered) { return files.rename(path, entered); });
        }},
       {icons::info, "Properties", [this, path] { app().show<FilePropertiesPage>(path); }}};
+  if (const char* editor = isFolder ? nullptr : FileAssociations::instance().editorFor(path)) {
+    choices.insert(choices.begin(), {icons::brush, "Edit", [this, path, editor] {
+                                       LaunchArguments arguments;
+                                       arguments.path = path;
+                                       system().apps.openOnTop(editor, arguments);
+                                     }});
+  }
   if (!isFolder && kindOfFile(name) != FileKind::Text) {
     choices.push_back({icons::fileText, "Open as text", [this, path] {
                          LaunchArguments arguments;

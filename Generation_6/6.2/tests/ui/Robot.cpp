@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "../../src/config/Board.h"
-#include "../../src/config/Icons.h"
+#include "../../src/AppKit.h"
 #include "../host/shim/Arduino.h"
 #include "../unit/Check.h"
 #include "src/widgets/buttonmatrix/lv_buttonmatrix_private.h"
@@ -74,6 +74,12 @@ const char* textOf(lv_obj_t* object) {
   return nullptr;
 }
 
+// The sensor is fixed to the panel, so the position has to be turned back.
+void placeFinger(int x, int y) {
+  const cyborg::PixelArea spot = cyborg::toPanel({x, y, 1, 1}, system().orientation.current(), cyborg::board::screenWidth, cyborg::board::screenHeight);
+  host::state().touch = {static_cast<int16_t>(spot.x), static_cast<int16_t>(spot.y)};
+}
+
 bool pressMatrixKey(const std::string& key) {
   bool pressed = false;
   find([&](lv_obj_t* object) {
@@ -132,10 +138,22 @@ void start() {
   home();
 }
 
+void turn(cyborg::ScreenOrientation orientation) {
+  using cyborg::ScreenOrientation;
+  static constexpr cyborg::Vector3 held[] = {{0.8f, 0, -0.6f}, {0, -0.8f, -0.6f}, {-0.8f, 0, -0.6f}, {0, 0.8f, -0.6f}};
+  host::state().acceleration = held[static_cast<int>(orientation)];
+  // The motion task samples in real time.
+  for (int step = 0; step < 100 && system().orientation.current() != orientation; ++step) {
+    run(20);
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+  }
+  run(100);
+}
+
 void tap(int x, int y) { hold(x, y, 60); }
 
 void hold(int x, int y, int milliseconds) {
-  host::state().touch = {static_cast<int16_t>(x), static_cast<int16_t>(y)};
+  placeFinger(x, y);
   host::state().touching = true;
   run(milliseconds);
   host::state().touching = false;
@@ -146,7 +164,7 @@ void drag(int fromX, int fromY, int toX, int toY, int milliseconds) {
   const int steps = std::max(2, milliseconds / 20);
   host::state().touching = true;
   for (int step = 0; step <= steps; ++step) {
-    host::state().touch = {static_cast<int16_t>(fromX + (toX - fromX) * step / steps), static_cast<int16_t>(fromY + (toY - fromY) * step / steps)};
+    placeFinger(fromX + (toX - fromX) * step / steps, fromY + (toY - fromY) * step / steps);
     run(20);
   }
   host::state().touching = false;
@@ -240,12 +258,14 @@ void home() {
 void screenshot(const std::string& name) {
   const char* folder = std::getenv("CYBORG_SCREENSHOTS");
   if (!folder) return;
-  constexpr int width = cyborg::board::screenWidth, height = cyborg::board::screenHeight, radius = 95;
+  const int width = cyborg::layout::width, height = cyborg::layout::height;
+  constexpr int radius = 95;
   std::vector<uint8_t> raw;
   for (int y = 0; y < height; ++y) {
     raw.push_back(0);
     for (int x = 0; x < width; ++x) {
-      const uint16_t pixel = host::state().screen[static_cast<size_t>(y * width + x)];
+      const cyborg::PixelArea spot = cyborg::toPanel({x, y, 1, 1}, system().orientation.current(), cyborg::board::screenWidth, cyborg::board::screenHeight);
+      const uint16_t pixel = host::state().screen[static_cast<size_t>(spot.y * cyborg::board::screenWidth + spot.x)];
       // The real panel has rounded corners, so anything there would be lost.
       const int dx = std::max({radius - x, x - (width - 1 - radius), 0}), dy = std::max({radius - y, y - (height - 1 - radius), 0});
       const bool isOutside = dx * dx + dy * dy > radius * radius;
@@ -270,7 +290,7 @@ void screenshot(const std::string& name) {
   if (!file) return;
   const uint8_t signature[] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
   std::fwrite(signature, 1, sizeof(signature), file);
-  chunk(file, "IHDR", {0, 0, width >> 8, width & 255, 0, 0, height >> 8, height & 255, 8, 2, 0, 0, 0});
+  chunk(file, "IHDR", {0, 0, uint8_t(width >> 8), uint8_t(width), 0, 0, uint8_t(height >> 8), uint8_t(height), 8, 2, 0, 0, 0});
   chunk(file, "IDAT", packed);
   chunk(file, "IEND", {});
   std::fclose(file);

@@ -218,7 +218,7 @@ const char* PowerService::sleepObstacle() const {
   if (parts.audio.isAnythingActive()) return "Sound is playing";
   if (parts.audio.isCapturing()) return "The microphone is in use";
   if (parts.fileJobs.isBusy()) return "Files are being copied or saved";
-  if (parts.workJobs.isBusy()) return "Work is in progress";
+  if (parts.workJobs.isBusy() || parts.radioJobs.isBusy()) return "Work is in progress";
   if (systemLocks > 0) return "An application is busy";
   if (parts.wifi.state() != WifiState::Off) return "Wi-Fi is on";
   if (parts.bluetooth.isEnabled()) return "Bluetooth is on";
@@ -275,7 +275,7 @@ void PowerService::prepareToStop() {
   parts.wifi.suspend();
   parts.bluetooth.suspend();
   const uint32_t startedAt = uptimeMs();
-  while ((parts.fileJobs.isWorking() || parts.workJobs.isWorking()) && uptimeMs() - startedAt < jobWaitMs) sleepMs(10);
+  while ((parts.fileJobs.isWorking() || parts.workJobs.isWorking() || parts.radioJobs.isWorking()) && uptimeMs() - startedAt < jobWaitMs) sleepMs(10);
   parts.files.unmountCard();
 }
 

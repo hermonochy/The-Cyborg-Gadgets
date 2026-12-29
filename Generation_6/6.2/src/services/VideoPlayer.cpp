@@ -13,7 +13,7 @@ namespace {
 
 constexpr TaskConfig readerTask{"video read", 6144, 5, Core::System};
 constexpr TaskConfig pictureTask{"video decode", 6144, 3, Core::System};
-constexpr size_t pictureSlots = 6;
+constexpr size_t pictureSlots = 7;  // One of them holds the picture on the screen.
 constexpr size_t largestPicture = 96 * 1024;
 constexpr size_t soundBlockBytes = 8192;
 constexpr size_t soundBufferFrames = 65536;
@@ -32,9 +32,6 @@ struct VideoPlayer::Session {
 
   uint32_t id = 0;
   std::string path;
-  int boundsWidth = 0;
-  int boundsHeight = 0;
-  bool quarterTurn = false;
   std::string problem;
 
   AviReader reader;
@@ -53,9 +50,13 @@ struct VideoPlayer::Session {
   std::array<HeapArray<uint16_t>, 3> buffers;
   int shown = 0, ready = 1, drawing = 2;
   bool hasNewPicture = false;
-  int width = 0;
-  int height = 0;
+  std::array<FittedSize, 3> sizes{};
+
+  Mutex viewMutex;
+  VideoView view;
+  std::atomic<bool> viewChanged{true};
   BlockScaler scaler;
+  FittedSize pictureSize{};
 
   std::atomic<bool> cancelled{false};
   std::atomic<bool> paused{false};
@@ -72,6 +73,28 @@ struct VideoPlayer::Session {
   std::atomic<uint32_t> picturesShown{0};
   std::atomic<uint32_t> picturesDropped{0};
   std::atomic<uint32_t> averageDecodeUs{0};
+
+  void applyView() {
+    if (!viewChanged.exchange(false)) return;
+    VideoView wanted;
+    {
+      LockGuard guard(viewMutex);
+      wanted = view;
+    }
+    const Placement placement = placePicture(info.displayWidth(), info.displayHeight(), wanted.width, wanted.height, wanted.fit);
+    scaler.configure(info.width, info.height, info.clockwiseDegrees, placement);
+    pictureSize = placement.shown;
+  }
+
+  void publish() {
+    {
+      LockGuard guard(bufferMutex);
+      sizes[drawing] = pictureSize;
+      std::swap(drawing, ready);
+      hasNewPicture = true;
+    }
+    frameReady();
+  }
 
   uint32_t clockMs() const {
     if (info.hasAudio) return sound->audiblePositionMs();
@@ -95,13 +118,8 @@ bool VideoPlayer::prepare(FileService& files, Session& session) {
     session.problem = "The picture is too large. See the media guide for how to convert files.";
     return false;
   }
-  const FittedSize upright = session.quarterTurn ? fitInside(session.info.height, session.info.width, session.boundsWidth, session.boundsHeight)
-                                                 : fitInside(session.info.width, session.info.height, session.boundsWidth, session.boundsHeight);
-  session.width = upright.width;
-  session.height = upright.height;
-  session.scaler.configure(session.info.width, session.info.height, session.width, session.height, session.quarterTurn);
-
-  const size_t pixels = static_cast<size_t>(session.width) * session.height;
+  // Room for the whole screen, so that the view can change without new memory.
+  const size_t pixels = static_cast<size_t>(session.view.width) * session.view.height;
   bool allocated = !session.info.hasAudio || session.sound->allocate(soundBufferFrames);
   for (auto& buffer : session.buffers) {
     buffer = allocateLarge<uint16_t>(pixels);
@@ -202,22 +220,39 @@ void VideoPlayer::readFile(const std::shared_ptr<Session>& session) {
 }
 
 void VideoPlayer::showPictures(const std::shared_ptr<Session>& session) {
+  constexpr int noSlot = -1;
   JpegFrame jpeg;
   const uint32_t frameMs = std::max<uint32_t>(1, session->info.microsecondsPerFrame / 1000);
   int skipped = 0;
+  int shownSlot = noSlot;  // Kept so that the picture on the screen can be drawn again in another size.
+  const auto decode = [&](int slot) {
+    session->applyView();
+    const Session::CompressedPicture& picture = session->slots[slot];
+    return jpeg.decode(picture.data.get(), picture.length, session->scaler, session->buffers[session->drawing].get());
+  };
+  const auto redrawIfViewChanged = [&] {
+    if (!session->viewChanged) return false;
+    session->applyView();
+    if (shownSlot != noSlot && decode(shownSlot)) session->publish();
+    return true;
+  };
+
   while (jpeg.isReady() && !session->cancelled) {
+    redrawIfViewChanged();
     uint8_t slot;
     if (!session->filledSlots.receive(slot, 30)) {
       const bool soundFinished = !session->info.hasAudio || session->sound->isDrained();
       if (session->readerDone && soundFinished && !session->paused) {
         session->ended();
         // Wait here in case the viewer seeks back.
-        while (session->readerDone && !session->cancelled) sleepMs(20);
+        while (session->readerDone && !session->cancelled) {
+          redrawIfViewChanged();
+          sleepMs(20);
+        }
       }
       continue;
     }
-    const Session::CompressedPicture& picture = session->slots[slot];
-    const auto dueMs = static_cast<uint32_t>(static_cast<uint64_t>(picture.frame) * session->info.microsecondsPerFrame / 1000);
+    const auto dueMs = static_cast<uint32_t>(static_cast<uint64_t>(session->slots[slot].frame) * session->info.microsecondsPerFrame / 1000);
     const auto isStale = [&] { return session->slotGeneration[slot] != session->generation || session->cancelled; };
 
     const bool late = session->clockMs() > dueMs + frameMs;
@@ -231,7 +266,7 @@ void VideoPlayer::showPictures(const std::shared_ptr<Session>& session) {
     }
     skipped = 0;
     const int64_t startedUs = uptimeUs();
-    const bool decoded = jpeg.decode(picture.data.get(), picture.length, session->scaler, session->buffers[session->drawing].get());
+    bool decoded = decode(slot);
     const auto tookUs = static_cast<uint32_t>(uptimeUs() - startedUs);
     session->averageDecodeUs = session->averageDecodeUs == 0 ? tookUs : (session->averageDecodeUs * 7 + tookUs) / 8;
 
@@ -241,24 +276,23 @@ void VideoPlayer::showPictures(const std::shared_ptr<Session>& session) {
     while (!isStale() && !session->showNextAtOnce && session->clockMs() < dueMs) {
       const bool starved = session->info.hasAudio && !session->paused && session->sound->bufferedMs() == 0;
       if (starved && uptimeMs() - waitingSince >= frameMs) break;
+      if (redrawIfViewChanged()) decoded = decode(slot);
       sleepMs(std::clamp<uint32_t>(dueMs - session->clockMs(), 1, 10));
     }
     if (decoded && !isStale()) {
       session->showNextAtOnce = false;
-      {
-        LockGuard guard(session->bufferMutex);
-        std::swap(session->drawing, session->ready);
-        session->hasNewPicture = true;
-      }
       ++session->picturesShown;
-      session->frameReady();
+      session->publish();
+      if (shownSlot != noSlot) session->freeSlots.send(static_cast<uint8_t>(shownSlot));
+      shownSlot = slot;
+    } else {
+      session->freeSlots.send(slot);
     }
-    session->freeSlots.send(slot);
     sleepMs(1);  // When decoding takes all the time there is, saving files and other work still gets a turn.
   }
 }
 
-void VideoPlayer::open(const std::string& path, int boundsWidth, int boundsHeight, bool quarterTurn, std::function<void()> whenFrameReady) {
+void VideoPlayer::open(const std::string& path, const VideoView& view, std::function<void()> whenFrameReady) {
   close();
   current = VideoState::Opening;
   lastProblem.clear();
@@ -266,9 +300,7 @@ void VideoPlayer::open(const std::string& path, int boundsWidth, int boundsHeigh
   session = std::make_shared<Session>();
   session->id = ++lastSessionId;
   session->path = path;
-  session->boundsWidth = boundsWidth;
-  session->boundsHeight = boundsHeight;
-  session->quarterTurn = quarterTurn;
+  session->view = view;
   session->frameReady = [this, id = session->id, notify = std::move(whenFrameReady)] {
     loop.post([this, id, notify] {
       if (session && session->id == id) notify();
@@ -320,6 +352,15 @@ void VideoPlayer::handleEnd(uint32_t sessionId) {
   if (!session || session->id != sessionId || current != VideoState::Playing) return;
   current = VideoState::Ended;
   events.post({EventType::VideoChanged});
+}
+
+void VideoPlayer::setView(const VideoView& view) {
+  if (!session) return;
+  {
+    LockGuard guard(session->viewMutex);
+    session->view = view;
+  }
+  session->viewChanged = true;
 }
 
 void VideoPlayer::pause() {
@@ -380,7 +421,9 @@ VideoFrame VideoPlayer::currentFrame() {
     std::swap(session->shown, session->ready);
     session->hasNewPicture = false;
   }
-  return {session->buffers[session->shown].get(), session->width, session->height};
+  const FittedSize size = session->sizes[session->shown];
+  if (size.width == 0) return {};
+  return {session->buffers[session->shown].get(), size.width, size.height};
 }
 
 }  // namespace cyborg

@@ -41,7 +41,8 @@ class WifiService {
   bool isConnected() const { return current == WifiState::Connected; }
   const std::string& targetName() const { return target.name; }
   const std::string& problem() const { return lastProblem; }  // Empty when the last attempt worked.
-  WifiLinkInfo linkInfo() const { return radio.linkInfo(); }
+  const WifiLinkInfo& linkInfo() const { return link; }  // As of the last refresh.
+  void refreshLink();                                    // Announces WifiChanged when the numbers have arrived.
 
   void suspend();  // Turns the radio off without changing the setting; used while the screen is off or asleep.
   void resume();
@@ -55,9 +56,14 @@ class WifiService {
   void turnOn();
   void turnOff();
   void handleRadio(WifiRadioEvent event);
+  void handleScanResults(std::vector<WifiNetwork> networks);
   void connectToBest();
   void startConnecting(const Credentials& credentials, bool isNew);
   void scheduleRetry();
+  void setTimeout(uint32_t delayMs);
+  void clearTimeout();
+  void handleTimeout();
+  void giveUp(const char* reason);
   void loadNetworks();
   void saveNetworks() const;
 
@@ -78,8 +84,13 @@ class WifiService {
   bool connectAfterScan = false;
   bool heldOff = false;  // The user pressed Disconnect.
   bool suspended = false;
+  bool refreshing = false;
+  WifiLinkInfo link;
+  uint32_t session = 0;  // Counts connections and radio restarts, so that late answers can be told apart.
   int failedAttempts = 0;
-  int64_t retryAtMs = noDeadline;
+  // Counted from start-up rather than by the clock, which network time may move at any moment.
+  bool hasTimeout = false;
+  uint32_t timeoutAtMs = 0;
 };
 
 }  // namespace cyborg

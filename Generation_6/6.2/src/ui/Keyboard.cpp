@@ -90,8 +90,8 @@ lv_obj_t* keyboard(lv_obj_t* parent, std::function<void(const Key&)> whenPressed
   lv_obj_t* matrix = lv_buttonmatrix_create(parent);
   styleKeys(matrix, fonts::body, 5);
   lv_obj_set_style_pad_bottom(matrix, 16, 0);
-  lv_obj_set_size(matrix, LV_PCT(100), keyboardHeight);
   lv_obj_align(matrix, LV_ALIGN_BOTTOM_MID, 0, 0);
+  fit(matrix, [matrix] { lv_obj_set_size(matrix, LV_PCT(100), keyboardHeight()); });
   showLayout(matrix, lowerKeys);
   on(matrix, LV_EVENT_VALUE_CHANGED, [matrix, whenPressed = std::move(whenPressed)](lv_event_t*) {
     const uint32_t selected = lv_buttonmatrix_get_selected_button(matrix);

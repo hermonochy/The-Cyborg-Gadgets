@@ -17,6 +17,8 @@ class FileAssociations {
   static FileAssociations& instance();
 
   void add(const char* extension, const char* appId, FileKind kind);
+  void addEditor(const char* extension, const char* appId);
+  const char* editorFor(const std::string& path) const;  // An application that can change the file, if it is not the one that shows it.
   const char* appFor(const std::string& path) const;  // nullptr when nothing can open the file.
   FileKind kindFor(const std::string& extension) const;
 
@@ -27,6 +29,7 @@ class FileAssociations {
     FileKind kind;
   };
   std::vector<Entry> entries;
+  std::vector<Entry> editors;
 };
 
 }  // namespace cyborg

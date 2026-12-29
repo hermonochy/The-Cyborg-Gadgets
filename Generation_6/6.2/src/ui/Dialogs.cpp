@@ -13,6 +13,7 @@ namespace {
 
 constexpr int firstYear = 2020;
 constexpr int lastYear = 2099;
+constexpr int widestSheet = 430;
 
 struct Layer {
   lv_obj_t* root;
@@ -35,7 +36,7 @@ void close(lv_obj_t* root) {
 
 lv_obj_t* openLayer(lv_opa_t opacity, Action whenDismissed = nullptr) {
   lv_obj_t* root = box(lv_layer_top());
-  lv_obj_set_size(root, layout::width, layout::height);
+  lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
   lv_obj_set_style_bg_color(root, color(colors::background), 0);
   lv_obj_set_style_bg_opa(root, opacity, 0);
   lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);  // Keeps touches from reaching the page below.
@@ -47,8 +48,10 @@ lv_obj_t* openLayer(lv_opa_t opacity, Action whenDismissed = nullptr) {
 lv_obj_t* openSheet(const std::string& title, lv_obj_t*& root) {
   root = openLayer(LV_OPA_80);
   lv_obj_t* sheet = column(root, layout::gap);
-  lv_obj_set_width(sheet, layout::width - 2 * layout::margin);
-  lv_obj_set_style_max_height(sheet, layout::height - 70, 0);
+  fit(sheet, [sheet] {
+    lv_obj_set_width(sheet, std::min(layout::width - 2 * layout::margin, widestSheet));
+    lv_obj_set_style_max_height(sheet, layout::height - (layout::isLandscape() ? 24 : 70), 0);
+  });
   lv_obj_set_style_bg_color(sheet, color(colors::surface), 0);
   lv_obj_set_style_bg_opa(sheet, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(sheet, 34, 0);
@@ -70,23 +73,26 @@ lv_obj_t* openSheet(const std::string& title, lv_obj_t*& root) {
 lv_obj_t* openEditor(const std::string& title, Action whenConfirmed) {
   lv_obj_t* root = openLayer(LV_OPA_COVER);
   lv_obj_t* header = row(root, 4);
-  lv_obj_set_pos(header, 0, 26);
+  fit(header, [header] {
+    // The higher it sits, the more of the rounded corners it has to avoid.
+    lv_obj_set_pos(header, 0, layout::isLandscape() ? 10 : 26);
+    lv_obj_set_style_pad_hor(header, layout::isLandscape() ? 44 : 18, 0);
+  });
   lv_obj_set_height(header, layout::headerHeight);
-  lv_obj_set_style_pad_hor(header, 18, 0);
-  iconButton(header, icons::close, ButtonLook::Quiet, [root] { close(root); }, 52);
+  iconButton(header, icons::close, ButtonLook::Quiet, [root] { close(root); }, 58);
   lv_obj_t* heading = label(header, title, fonts::body, colors::muted);
   grow(heading);
   lv_obj_set_style_text_align(heading, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(heading, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_height(heading, lv_font_get_line_height(fonts::body));
-  iconButton(header, icons::check, ButtonLook::Primary, std::move(whenConfirmed), 52);
+  iconButton(header, icons::check, ButtonLook::Primary, std::move(whenConfirmed), 58);
   return root;
 }
 
 lv_obj_t* rollerRow(lv_obj_t* root) {
   lv_obj_t* container = row(root, 10);
   lv_obj_set_flex_align(container, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_align(container, LV_ALIGN_CENTER, 0, 30);
+  lv_obj_align(container, LV_ALIGN_CENTER, 0, 34);
   return container;
 }
 
@@ -163,7 +169,9 @@ void choose(const std::string& title, std::vector<Choice> choices, const ChooseO
   lv_obj_t* list = column(sheet, 6);
   lv_obj_add_flag(list, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
   lv_obj_set_scroll_dir(list, LV_DIR_VER);
-  lv_obj_set_style_max_height(list, 330, 0);
+  fit(list, [list, hasMore = !options.text.empty() || options.toggled] {
+    lv_obj_set_style_max_height(list, layout::isLandscape() ? (hasMore ? 200 : 270) : 330, 0);
+  });
   for (Choice& choice : choices) {
     lv_obj_t* item = button(list, choice.text, ButtonLook::Secondary,
                             [root = root, action = std::move(choice.action)] {
@@ -184,11 +192,13 @@ void pick(const std::string& title, const std::vector<std::string>& options, int
   lv_obj_set_pos(header, 0, layout::statusBarHeight - 8);
   lv_obj_set_height(header, layout::headerHeight);
   lv_obj_set_style_pad_hor(header, layout::margin, 0);
-  iconButton(header, icons::close, ButtonLook::Quiet, [root] { close(root); }, 52);
+  iconButton(header, icons::close, ButtonLook::Quiet, [root] { close(root); }, 58);
   grow(label(header, title, fonts::title));
   lv_obj_t* body = box(root);
-  lv_obj_set_pos(body, 0, layout::contentTop - 8);
-  lv_obj_set_size(body, layout::width, layout::height - layout::contentTop + 8);
+  fit(body, [body] {
+    lv_obj_set_pos(body, 0, layout::contentTop - 8);
+    lv_obj_set_size(body, layout::width, layout::height - layout::contentTop + 8);
+  });
   const auto shared = std::make_shared<std::vector<std::string>>(options);
   const auto list = std::make_shared<std::unique_ptr<VirtualList>>();
   *list = std::make_unique<VirtualList>(
@@ -219,14 +229,16 @@ void enterText(const std::string& title, const TextOptions& options, std::functi
   };
   *root = openEditor(title, submit);
   lv_obj_t* entry = row(*root, 6);
-  lv_obj_set_width(entry, layout::width - 2 * layout::margin);
-  lv_obj_align(entry, LV_ALIGN_TOP_MID, 0, 96);
 
   lv_obj_t* area = lv_textarea_create(entry);
   *field = area;
   lv_obj_remove_style_all(area);
   grow(area);
-  lv_obj_set_height(area, options.isPassword ? 64 : 130);
+  fit(entry, [entry, area, isPassword = options.isPassword] {
+    lv_obj_set_width(entry, layout::width - 2 * layout::margin);
+    lv_obj_align(entry, LV_ALIGN_TOP_MID, 0, layout::isLandscape() ? 72 : 96);
+    lv_obj_set_height(area, isPassword ? 64 : layout::isLandscape() ? 104 : 130);
+  });
   lv_obj_set_style_bg_color(area, color(colors::surface), 0);
   lv_obj_set_style_bg_opa(area, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(area, 14, 0);
@@ -273,9 +285,7 @@ void enterNumber(const std::string& title, const NumberOptions& options, std::fu
   snprintf(initial, sizeof(initial), "%.*f", options.decimals, options.initial);
   snprintf(range, sizeof(range), "%.*f to %.*f", options.decimals, options.lowest, options.decimals, options.highest);
   lv_obj_t* reading = label(*root, std::string(initial) + options.unit, fonts::number, colors::faint);
-  lv_obj_align(reading, LV_ALIGN_TOP_MID, 0, 96);
   *hint = label(*root, range, fonts::caption, colors::muted);
-  lv_obj_align(*hint, LV_ALIGN_TOP_MID, 0, 150);
 
   std::vector<const char*> keys = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n"};
   keys.push_back(options.lowest < 0 ? "−" : options.decimals > 0 ? "." : "C");
@@ -303,8 +313,18 @@ void enterNumber(const std::string& title, const NumberOptions& options, std::fu
     setColor(reading, colors::text);
     setColor(*hint, colors::muted);
   });
-  lv_obj_set_size(pad, 340, 296);
-  lv_obj_align(pad, LV_ALIGN_BOTTOM_MID, 0, -14);
+  // Beside each other in landscape, one above the other in portrait.
+  fit(pad, [pad, reading, hint = *hint] {
+    const bool isWide = layout::isLandscape();
+    lv_obj_set_size(pad, isWide ? 260 : 340, isWide ? 300 : 296);
+    lv_obj_align(pad, isWide ? LV_ALIGN_BOTTOM_RIGHT : LV_ALIGN_BOTTOM_MID, isWide ? -30 : 0, -14);
+    lv_obj_set_width(reading, isWide ? 200 : LV_SIZE_CONTENT);
+    lv_obj_set_style_text_align(reading, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(reading, isWide ? LV_ALIGN_LEFT_MID : LV_ALIGN_TOP_MID, isWide ? 10 : 0, isWide ? 0 : 96);
+    lv_obj_set_width(hint, 200);
+    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(hint, isWide ? LV_ALIGN_LEFT_MID : LV_ALIGN_TOP_MID, isWide ? 10 : 0, isWide ? 50 : 150);
+  });
 }
 
 void enterTime(const std::string& title, int hour, int minute, bool use24Hour, std::function<void(int, int)> whenEntered) {
@@ -338,7 +358,7 @@ void enterDuration(const std::string& title, uint32_t seconds, std::function<voi
   });
   lv_obj_t* names = row(wheels->root, 0);
   lv_obj_set_width(names, 330);
-  lv_obj_align(names, LV_ALIGN_TOP_MID, 0, 110);
+  fit(names, [names] { lv_obj_align(names, LV_ALIGN_TOP_MID, 0, layout::isLandscape() ? 104 : 110); });
   for (const char* name : {"hours", "min", "sec"}) {
     lv_obj_t* caption = label(names, name, fonts::caption, colors::muted);
     grow(caption);
@@ -371,7 +391,7 @@ void enterDate(const std::string& title, int year, int month, int day, std::func
 Progress::Progress(const std::string& title, Action whenCancelled) {
   root = openLayer(LV_OPA_90, whenCancelled);
   lv_obj_t* body = column(root, 18);
-  lv_obj_set_width(body, layout::width - 60);
+  lv_obj_set_width(body, LV_PCT(84));
   lv_obj_center(body);
   lv_obj_set_flex_align(body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   label(body, title, fonts::title);

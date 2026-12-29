@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "../core/Rtos.h"
 #include "ByteOrder.h"
 
 namespace cyborg {
@@ -92,6 +93,7 @@ int32_t seekFile(LibraryFile* file, int32_t position) {
 }
 
 int placeJpegBlock(JPEGDRAW* block) {
+  breathe();
   auto* context = static_cast<DecodeContext*>(block->pUser);
   DecodedImage& image = context->image;
   const int width = std::min(block->iWidthUsed, image.width - block->x), height = std::min(block->iHeight, image.height - block->y);
@@ -170,6 +172,7 @@ ImageError decodePng(DecodeContext& context) {
   static thread_local OpenFile* source;  // open() has no parameter for the caller's data.
   source = &context.file;
   const auto drawLine = [](PNGDRAW* row) -> int {
+    breathe();
     auto* target = static_cast<PngTarget*>(row->pUser);
     target->decoder.getLineAsRGB565(row, target->line.data(), PNG_RGB565_LITTLE_ENDIAN, 0x000000);
     target->reducer.add(row->y, target->line.data());
@@ -232,6 +235,7 @@ ImageError decodeBitmap(DecodeContext& context) {
   LargeVector<uint16_t> line(image.sourceWidth);
 
   for (int index = 0; index < image.sourceHeight; ++index) {
+    breathe();
     if (context.cancelled) return ImageError::Cancelled;
     // Rows are stored bottom up unless the height is negative.
     const int storedRow = signedHeight < 0 ? index : image.sourceHeight - 1 - index;

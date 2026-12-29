@@ -120,12 +120,6 @@ TEST(videoWithSound) {
     EQUAL(static_cast<int>(system.video.state()), static_cast<int>(VideoState::Ended));
     robot::home();
   }
-  robot::open("video", "/sdcard/Videos/pcm.avi");
-  robot::waitFor([&] { return system.video.state() == VideoState::Playing; });
-  robot::tapText(icons::expand);
-  robot::waitFor([&] { return system.video.state() == VideoState::Playing; });
-  robot::runRealTime(500);
-  robot::screenshot("video-turned");
   robot::open("video", "/sdcard/Videos/wrongcodec.avi");
   robot::waitFor([&] { return system.video.state() == VideoState::Failed; });
   robot::run(300);
@@ -168,6 +162,52 @@ TEST(applicationsLeaveNothingBehind) {
   CHECK(heapAfter <= heapBefore + 16 * 1024);
   EQUAL(lv_obj_get_child_count_by_type(lv_layer_top(), &lv_obj_class), objects);
   CHECK(system.apps.isHome());
+}
+
+TEST(videoKeepsItsShape) {
+  copyFixtures("Videos", {"pcm.avi", "anamorphic.avi", "tall.avi"});
+  System& system = robot::system();
+  const auto shape = [&] {
+    const VideoFrame frame = system.video.currentFrame();
+    return frame.height > 0 ? static_cast<double>(frame.width) / frame.height : 0.0;
+  };
+  for (const auto& [name, expected] : {std::pair{"pcm.avi", 16.0 / 9}, std::pair{"anamorphic.avi", 16.0 / 9}, std::pair{"tall.avi", 9.0 / 16}}) {
+    robot::open("video", std::string("/sdcard/Videos/") + name);
+    robot::waitFor([&] { return system.video.state() == VideoState::Playing; });
+    robot::runRealTime(400);
+    NEAR(shape(), expected, 0.02);
+    robot::screenshot(std::string("video-shape-") + name);
+    // Turning the watch must neither restart the video nor change its shape.
+    const uint32_t before = system.video.positionMs();
+    robot::turn(ScreenOrientation::LeftEdgeUp);
+    robot::runRealTime(300);
+    CHECK(system.video.positionMs() > before);
+    NEAR(shape(), expected, 0.02);
+    robot::screenshot(std::string("video-wide-") + name);
+    robot::turn(ScreenOrientation::Portrait);
+    robot::home();
+  }
+  // The view also changes while the video stands still, and a locked view ends with the page.
+  robot::open("video", "/sdcard/Videos/pcm.avi");
+  robot::waitFor([&] { return system.video.state() == VideoState::Playing; });
+  robot::runRealTime(400);
+  robot::tapText(icons::pause);
+  const int narrow = system.video.currentFrame().width;
+  robot::tapText(icons::rotate);
+  robot::runRealTime(300);
+  CHECK(isLandscape(system.orientation.current()));
+  CHECK(system.video.currentFrame().width > narrow);
+  EQUAL(static_cast<int>(system.video.state()), static_cast<int>(VideoState::Paused));
+  robot::tapText(icons::more);
+  robot::tapText("Picture: fit");
+  robot::tapText("Fill: no black bars");
+  robot::runRealTime(300);
+  EQUAL(system.video.currentFrame().width, layout::width);
+  EQUAL(system.video.currentFrame().height, layout::height);
+  robot::screenshot("video-fill");
+  robot::back();
+  CHECK(!isLandscape(system.orientation.current()));
+  robot::home();
 }
 
 TEST(turningPictures) {

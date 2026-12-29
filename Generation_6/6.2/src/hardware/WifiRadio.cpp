@@ -34,6 +34,11 @@ bool isCredentialError(uint8_t reason) {
   return reason == WIFI_REASON_AUTH_FAIL || reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || reason == WIFI_REASON_HANDSHAKE_TIMEOUT;
 }
 
+bool isMissing(uint8_t reason) {
+  return reason == WIFI_REASON_NO_AP_FOUND || reason == WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY ||
+         reason == WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD || reason == WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD;
+}
+
 }  // namespace
 
 const char* describe(WifiSecurity security) {
@@ -67,8 +72,15 @@ void WifiRadio::begin(Handler whenChanged) {
       case ARDUINO_EVENT_WIFI_STA_GOT_IP:
         handler(WifiRadioEvent::Connected);
         break;
-      case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
-        handler(isCredentialError(info.wifi_sta_disconnected.reason) ? WifiRadioEvent::WrongPassword : WifiRadioEvent::Disconnected);
+      case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+        const uint8_t reason = info.wifi_sta_disconnected.reason;
+        // The driver also reports the disconnections this class asked for. Those are no news.
+        if (reason == WIFI_REASON_ASSOC_LEAVE) break;
+        handler(isCredentialError(reason) ? WifiRadioEvent::WrongPassword : isMissing(reason) ? WifiRadioEvent::NotFound : WifiRadioEvent::Disconnected);
+        break;
+      }
+      case ARDUINO_EVENT_WIFI_STA_LOST_IP:
+        handler(WifiRadioEvent::Disconnected);
         break;
       default:
         break;
@@ -76,15 +88,17 @@ void WifiRadio::begin(Handler whenChanged) {
   });
 }
 
-bool WifiRadio::on(const std::string& hostName, bool savePower) {
+bool WifiRadio::on(const std::string& hostName, bool savePower, bool gentle) {
   WiFi.setHostname(hostName.c_str());
   if (!WiFi.mode(WIFI_STA)) return false;
   WiFi.setAutoReconnect(false);  // WifiService decides when and where to reconnect.
+  WiFi.setTxPower(gentle ? WIFI_POWER_8_5dBm : WIFI_POWER_15dBm);  // Full power adds current peaks but little range on a wrist.
   WiFi.setSleep(savePower ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
   return true;
 }
 
 void WifiRadio::off() {
+  WiFi.scanDelete();
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
 }
@@ -111,6 +125,8 @@ std::vector<WifiNetwork> WifiRadio::takeScanResults() {
 }
 
 void WifiRadio::connect(const std::string& name, const std::string& password) {
+  WiFi.scanDelete();  // Joining fails while a scan is running.
+  WiFi.disconnect(false, false, 200);
   WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
 }
 

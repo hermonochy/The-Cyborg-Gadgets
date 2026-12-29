@@ -18,6 +18,11 @@ using Action = std::function<void()>;
 void on(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_event_t*)> handler);
 void onClick(lv_obj_t* object, Action action);
 
+// Runs apply now and again each time the screen turns, for as long as the object exists. For whatever percentages
+// and flexible layouts cannot express.
+void fit(lv_obj_t* object, Action apply);
+void applyFits();
+
 lv_obj_t* box(lv_obj_t* parent);  // An invisible container that neither scrolls nor takes touches.
 lv_obj_t* column(lv_obj_t* parent, int gap = layout::gap);
 lv_obj_t* row(lv_obj_t* parent, int gap = layout::gap);
@@ -36,6 +41,11 @@ void setColor(lv_obj_t* target, uint32_t textColor);
 enum class ButtonLook : uint8_t { Primary, Secondary, Quiet, Danger };
 lv_obj_t* button(lv_obj_t* parent, const std::string& text, ButtonLook look, Action action, const char* icon = nullptr);
 lv_obj_t* iconButton(lv_obj_t* parent, const char* icon, ButtonLook look, Action action, int size = layout::touchSize);
+// The arrow at the top left of every page. It takes touches well beyond what it shows.
+lv_obj_t* backButton(lv_obj_t* parent, Action action);
+// The same arrow and its neighbours for pages that draw to the edges of the screen, half transparent.
+lv_obj_t* floatingButton(lv_obj_t* parent, const char* icon, Action action);
+lv_obj_t* floatingBackButton(lv_obj_t* parent, Action action);
 void setButtonText(lv_obj_t* target, const std::string& text, const char* icon = nullptr);
 void setEnabled(lv_obj_t* target, bool enabled);
 void setLook(lv_obj_t* target, ButtonLook look);

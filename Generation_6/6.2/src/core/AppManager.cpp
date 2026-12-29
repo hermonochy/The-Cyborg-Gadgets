@@ -103,6 +103,7 @@ void AppManager::closeAll() {
     close(running.back());
     running.pop_back();
   }
+  system.orientation.setPageLock(OrientationLock::None);
   system.shell.setStatusBarVisible(true);
 }
 

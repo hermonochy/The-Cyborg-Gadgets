@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 
+#include "../core/Rtos.h"
+
 namespace cyborg {
 
 namespace {
@@ -84,6 +86,7 @@ LargeVector<GraphPoint> sampleGraph(const Expression& function, AngleMode angles
 
   double previousX = 0, previousY = NAN;
   for (int index = 0; index < count && !cancelled; ++index) {
+    breathe();
     const double x = static_cast<double>(index) / samplesPerPixel, y = sampler.at(x);
     if (index > 0 && std::isnan(previousY) != std::isnan(y)) {
       double edgeX = std::isnan(y) ? previousX : x, edgeY = std::isnan(y) ? previousY : y;
@@ -116,6 +119,7 @@ void drawGraph(const LargeVector<GraphPoint>& points, uint16_t* pixels, uint8_t*
     if (to.startsLine) continue;
     const GraphPoint& from = points[index - 1];
     const float dx = to.x - from.x, dy = to.y - from.y, lengthSquared = dx * dx + dy * dy;
+    breathe();
     const int top = std::max(0, static_cast<int>(std::floor(std::min(from.y, to.y) - reach)));
     const int bottom = std::min(height - 1, static_cast<int>(std::ceil(std::max(from.y, to.y) + reach)));
     const int left = std::max(0, static_cast<int>(std::floor(std::min(from.x, to.x) - reach)));

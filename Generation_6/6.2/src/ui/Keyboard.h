@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "Theme.h"
+
 namespace cyborg::ui {
 
 struct Key {
@@ -14,7 +16,7 @@ struct Key {
   const char* text = "";
 };
 
-inline constexpr int keyboardHeight = 250;
+inline int keyboardHeight() { return layout::isLandscape() ? 214 : 250; }
 
 // A QWERTY keyboard with two pages of symbols, placed at the bottom of its parent.
 lv_obj_t* keyboard(lv_obj_t* parent, std::function<void(const Key&)> whenPressed);

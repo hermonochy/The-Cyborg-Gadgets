@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 118 px
  * Bpp: 4
- * Opts: --bpp 4 --size 118 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_clock_118 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_clock_118.c --font /tmp/tmpfz1btjb0/chakra-petch-latin-600-normal.ttf -r 0x30-0x3A
+ * Opts: --bpp 4 --size 118 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_clock_118 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_clock_118.c --font /tmp/tmplesdkhhq/chakra-petch-latin-600-normal.ttf -r 0x30-0x3A
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

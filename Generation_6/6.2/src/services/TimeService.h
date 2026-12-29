@@ -31,6 +31,7 @@ class TimeService {
   void readHardwareClock();  // After sleep, when the ESP32's own clock has drifted.
 
   void startNetworkSync();
+  void stopNetworkSync();
   TimeSyncState syncState() const;
   int64_t lastSyncUtc() const { return lastSync; }
 

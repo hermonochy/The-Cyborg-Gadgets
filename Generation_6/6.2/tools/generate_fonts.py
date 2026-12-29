@@ -4,7 +4,7 @@
 Needs Node.js with these packages installed in --packages:
   npm i lv_font_conv @fontsource/chakra-petch @fontsource/barlow-semi-condensed @tabler/icons-webfont
 JetBrains Mono (--mono) and DejaVu Sans (--maths) are plain TTF files.
-Python needs fonttools and brotli.
+Python needs fonttools, brotli and skia-pathops.
 """
 import argparse
 import pathlib
@@ -12,6 +12,10 @@ import re
 import subprocess
 import tempfile
 
+import pathops
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
 ICONS = {
@@ -42,9 +46,24 @@ ICONS = {
     "arrowLeft": "arrow-left", "arrowRight": "arrow-right", "arrowUp": "arrow-up", "arrowDown": "arrow-down", "sleep": "zzz",
     "link": "link", "broadcast": "broadcast", "crosshair": "crosshair", "rotate": "rotate-2", "move": "folder-symlink",
     "help": "help-circle",
+    "list": "list-details", "hand": "hand-stop", "autoRotate": "rotate-rectangle", "brush": "brush", "eraser": "eraser", "line": "line-dashed", "rectangle": "rectangle", "circle": "circle",
+    "fill": "bucket-droplet", "colorPicker": "color-picker", "record": "player-record", "waveform": "waveform",
+    "cloud": "cloud", "cloudRain": "cloud-rain", "cloudSnow": "cloud-snow", "cloudStorm": "cloud-storm", "cloudFog": "cloud-fog",
+    "partlyCloudy": "cloud+sun", "cloudyNight": "cloud+moon", "clearNight": "moon-stars", "wind": "wind", "droplet": "droplet", "gauge": "gauge", "temperature": "temperature",
+    "sunrise": "sunrise", "sunset": "sunset", "umbrella": "umbrella", "mapPin": "map-pin", "book": "book-2", "star": "star",
+    "gamepad": "device-gamepad-2", "rocket": "rocket", "plane": "plane", "sailboat": "sailboat", "car": "car", "steering": "steering-wheel",
+    "road": "road", "sword": "sword", "swords": "swords", "shield": "shield", "heart": "heart", "skull": "skull", "ghost": "ghost", "planet": "planet",
+    "satellite": "satellite", "castle": "building-castle", "golf": "golf", "run": "run", "flame": "flame", "meteor": "meteor", "ufo": "ufo",
+    "pingPong": "ping-pong", "wall": "wall", "feather": "feather", "alien": "alien", "coins": "coins", "hammer": "hammer", "trees": "trees",
+    "route": "route", "crown": "crown", "tower": "tower", "building": "building-community", "flask": "flask", "bow": "bow", "medal": "medal",
+    "marble": "circle-dotted", "mountain": "mountain", "key": "key", "door": "door", "bomb": "bomb", "worm": "vector-spline",
 }
+MEDIUM_ICONS = ("chevronLeft", "pause", "play", "close", "check", "arrowUp", "arrowDown", "arrowLeft", "arrowRight")
 FIRST_ICON = 0xE000
 
+# Phonetic letters for the dictionary, with their stress marks and ties.
+PHONETIC = "0x250-0x2AF,0x2B0-0x2B8,0x2C8-0x2D1,0x2E0-0x2E4,0x303,0x31A,0x320,0x325,0x329,0x32A,0x32F,0x361,0x3B2,0x3C7"
+LATIN_EXTENDED = "0x100-0x17F,0x218-0x21B"  # Names of places.
 LATIN = "0x20-0x7E,0xA0-0xFF,0x2013,0x2014,0x2018,0x2019,0x201C,0x201D,0x2022,0x2026,0x20AC"
 MATHS = "0x2212,0x221E,0x2264,0x2265,0x2248,0x2260,0x221A,0x221B,0x222A,0x2229,0x2208,0x2205,0x03C0,0x03B8,0x0394,0x207B,0x207F,0x2190-0x2193,0x211D,0x00D7,0x00F7,0x2070,0x2074-0x2079,0x2080-0x2089,0x25CF,0x25CB,0x2219"
 DIGITS = "0x20-0x7E,0xB0,0x2212"
@@ -78,6 +97,39 @@ def unpack(source, folder, tabular=False):
     return target
 
 
+def add_combined_icons(source, folder, points):
+    """Tabler has no sun or moon behind a cloud. The cloud's outline cuts away what it hides."""
+    font = TTFont(source, recalcBBoxes=False)  # Its outlines do not match their stated bounds, and correcting that would shift them.
+    glyphs, characters = font.getGlyphSet(), font.getBestCmap()
+
+    def path_of(name, scale, x, y):
+        path = pathops.Path()
+        glyphs[characters[points[name]]].draw(TransformPen(path.getPen(glyphSet=glyphs), (scale, 0, 0, scale, x, y)))
+        path.simplify(clockwise=True)
+        return path
+
+    em = font["head"].unitsPerEm
+    for name in {source for source in ICONS.values() if "+" in source}:
+        front, back = name.split("+")
+        cloud, light = path_of(front, 0.86, -0.02 * em, -0.03 * em), path_of(back, 0.62, 0.40 * em, 0.36 * em)
+        outline = pathops.Path()
+        outer = max(cloud.contours, key=lambda contour: contour.area)
+        outer.draw(outline.getPen())
+        pen = TTGlyphPen(None)
+        pathops.op(cloud, pathops.op(light, outline, pathops.PathOp.DIFFERENCE), pathops.PathOp.UNION).draw(Cu2QuPen(pen, em / 500))
+        glyph, target = name.replace("+", "_"), 0xF8000 + len(points)
+        font["glyf"][glyph] = pen.glyph()
+        font["glyf"][glyph].recalcBounds(font["glyf"])
+        font["hmtx"][glyph] = (font["hmtx"][characters[points[front]]][0], font["glyf"][glyph].xMin)
+        for table in font["cmap"].tables:
+            if table.isUnicode() and (table.format == 12 or target < 0x10000):
+                table.cmap[target] = glyph
+        points[name] = target
+    target = pathlib.Path(folder) / "icons.ttf"
+    font.save(target)
+    return target
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--packages", type=pathlib.Path, required=True, help="folder that holds node_modules")
@@ -89,6 +141,7 @@ def main():
     converter = modules / ".bin" / "lv_font_conv"
     scratch = tempfile.TemporaryDirectory()
     text = unpack(modules / "@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-500-normal.woff2", scratch.name)
+    extended = unpack(modules / "@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-ext-500-normal.woff2", scratch.name)
     display = unpack(modules / "@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff2", scratch.name, tabular=True)
     tabler = modules / "@tabler/icons-webfont/dist"
     source_folder = pathlib.Path(__file__).resolve().parent.parent / "src"
@@ -104,6 +157,7 @@ def main():
 
     css = (tabler / "tabler-icons.css").read_text()
     points = {name: int(code, 16) for name, code in re.findall(r"\.ti-([a-z0-9-]+):before\s*\{\s*content:\s*\"\\([0-9a-f]+)\"", css)}
+    icon_file = add_combined_icons(tabler / "fonts" / "tabler-icons-outline.ttf", scratch.name, points)
     mapping, header = [], ["#pragma once", "", "// Generated by tools/generate_fonts.py", "", "namespace cyborg::icons {", ""]
     for index, (name, source) in enumerate(ICONS.items()):
         target = FIRST_ICON + index
@@ -113,12 +167,16 @@ def main():
     header += ["", "}  // namespace cyborg::icons", ""]
     (source_folder / "config" / "Icons.h").write_text("\n".join(header))
 
-    icon_file = tabler / "fonts" / "tabler-icons-outline.ttf"
     icon_range = ",".join(mapping)
     for size in (24, 32, 48):
         convert(f"cyborg_icons_{size}", size, (icon_file, icon_range))
+    medium = ",".join(mapping[list(ICONS).index(name)] for name in MEDIUM_ICONS)
+    convert("cyborg_icons_40", 40, (icon_file, medium))
+    convert("cyborg_text_13", 13, (text, "0x20-0x7E,0xB0,0xD7,0x2212,0x2022"), bpp=4)
+    # Rare letters sit in fonts of their own, because their tall marks would push all lines further apart.
     for size, icon in ((20, 24), (26, 32), (32, 32)):
-        convert(f"cyborg_text_{size}", size, (text, LATIN), (arguments.maths, MATHS), fallback=f"cyborg_icons_{icon}")
+        convert(f"cyborg_extra_{size}", size, (extended, LATIN_EXTENDED), *([(arguments.maths, PHONETIC)] if size < 32 else []), fallback=f"cyborg_icons_{icon}")
+        convert(f"cyborg_text_{size}", size, (text, LATIN), (arguments.maths, MATHS), fallback=f"cyborg_extra_{size}")
     for size in (30, 44, 64):
         convert(f"cyborg_display_{size}", size, (display, DIGITS), fallback="cyborg_icons_32")
     convert("cyborg_clock_118", 118, (display, CLOCK))

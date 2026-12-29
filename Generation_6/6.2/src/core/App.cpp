@@ -21,6 +21,7 @@ std::vector<AppDescriptor>& registry() {
 
 AppRegistration::AppRegistration(AppDescriptor descriptor) {
   for (const FileType& type : descriptor.fileTypes) FileAssociations::instance().add(type.extension, descriptor.id, type.kind);
+  for (const char* extension : descriptor.editedTypes) FileAssociations::instance().addEditor(extension, descriptor.id);
   std::vector<AppDescriptor>& descriptors = registry();
   const auto position = std::upper_bound(descriptors.begin(), descriptors.end(), descriptor.order,
                                          [](int order, const AppDescriptor& item) { return order < item.order; });
@@ -49,24 +50,25 @@ System& App::system() const { return System::instance(); }
 void Page::attach(App& application, lv_obj_t* screen) {
   owner = &application;
   root = ui::box(screen);
-  lv_obj_set_size(root, layout::width, layout::height);
+  lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
   if (isFullscreen()) {
     body = root;
     return;
   }
+  // Padding instead of a computed height lets the content follow when the screen turns.
+  lv_obj_set_style_pad_top(root, layout::contentTop, 0);
   lv_obj_t* header = ui::row(root, 6);
-  lv_obj_set_pos(header, 0, layout::statusBarHeight);
+  lv_obj_set_pos(header, 0, -layout::headerHeight);
   lv_obj_set_height(header, layout::headerHeight);
-  lv_obj_set_style_pad_hor(header, layout::margin - 4, 0);
-  ui::iconButton(header, icons::chevronLeft, ui::ButtonLook::Quiet, [this] { back(); }, 52);
+  lv_obj_set_style_pad_right(header, layout::margin - 4, 0);
+  ui::backButton(header, [this] { back(); });
   titleLabel = ui::label(header, title(), fonts::title);
   ui::grow(titleLabel);
   lv_label_set_long_mode(titleLabel, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_height(titleLabel, lv_font_get_line_height(fonts::title));
   actions = ui::inlineRow(header, 2);
   body = ui::box(root);
-  lv_obj_set_pos(body, 0, layout::contentTop);
-  lv_obj_set_size(body, layout::width, layout::height - layout::contentTop);
+  lv_obj_set_size(body, LV_PCT(100), LV_PCT(100));
 }
 
 void Page::setVisible(bool visible) {
@@ -84,6 +86,11 @@ lv_obj_t* Page::addAction(const char* icon, std::function<void()> action) {
 }
 
 void Page::back() { owner->back(); }
+
+void Page::lockOrientation(OrientationLock lock) {
+  orientationLock = lock;
+  if (owner && owner->isVisible && owner->currentPage() == this) system().orientation.setPageLock(lock);
+}
 
 void Page::every(uint32_t milliseconds, std::function<void()> action) {
   lv_timer_t* timer = lv_timer_create([](lv_timer_t* fired) { (*static_cast<std::function<void()>*>(lv_timer_get_user_data(fired)))(); },
@@ -103,8 +110,13 @@ void Page::inBackground(JobRunner& jobs, std::function<void()> work, std::functi
 
 void App::push(std::unique_ptr<Page> page) {
   if (!pages.empty()) pages.back()->setVisible(false);
+  if (isVisible) system().orientation.setPageLock(page->orientationLock);
   page->attach(*this, screen);
   page->build();
+  ui::fit(page->root, [target = page.get()] {
+    if (target->isBuilt) target->onTurn();
+    target->isBuilt = true;
+  });
   if (!pages.empty()) ui::slideIn(page->body, pageSlide, 0);
   pages.push_back(std::move(page));
   if (isVisible) {
@@ -113,11 +125,16 @@ void App::push(std::unique_ptr<Page> page) {
   }
 }
 
+bool App::isAmongPages(const Page* page) const {
+  return std::any_of(pages.begin(), pages.end(), [page](const std::unique_ptr<Page>& open) { return open.get() == page; });
+}
+
 bool App::pop() {
   if (pages.size() < 2) return false;
   ui::dialogs::closeAll();
   if (isVisible) pages.back()->onHide();
   pages.pop_back();
+  if (isVisible) system().orientation.setPageLock(pages.back()->orientationLock);
   pages.back()->setVisible(true);
   system().shell.setStatusBarVisible(!pages.back()->isFullscreen());
   return true;
@@ -143,6 +160,7 @@ void App::setVisible(bool visible) {
   isVisible = visible;
   if (visible) onResume();
   if (Page* page = currentPage()) {
+    if (visible) system().orientation.setPageLock(page->orientationLock);
     page->setVisible(visible);
     if (visible) system().shell.setStatusBarVisible(!page->isFullscreen());
   }

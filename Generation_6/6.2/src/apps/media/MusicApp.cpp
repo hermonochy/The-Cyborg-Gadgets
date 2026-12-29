@@ -28,7 +28,7 @@ class NowPlayingPage : public Page {
                                      }}});
     });
     lv_obj_t* column = ui::column(content(), 6);
-    lv_obj_set_width(column, layout::width - 2 * 24);
+    lv_obj_set_width(column, LV_PCT(88));
     lv_obj_align(column, LV_ALIGN_TOP_MID, 0, 0);
 
     bars = ui::box(column);

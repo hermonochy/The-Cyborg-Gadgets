@@ -163,7 +163,7 @@ lv_obj_t* formulaKeypad(lv_obj_t* parent, KeypadKind kind, FormulaField& field, 
 
 void FormulaPage::build() {
   lv_obj_t* display = ui::card(content());
-  lv_obj_set_size(display, layout::width - 2 * layout::margin, 96);
+  lv_obj_set_size(display, LV_PCT(93), 96);
   lv_obj_align(display, LV_ALIGN_TOP_MID, 0, 0);
   lv_obj_set_style_pad_ver(display, 8, 0);
   field = std::make_unique<FormulaField>(display);
@@ -171,7 +171,7 @@ void FormulaPage::build() {
   problem = ui::label(display, "", fonts::caption, colors::danger);
   addAction(icons::check, [this] { submit(); });
   lv_obj_t* pad = formulaKeypad(content(), kind, *field);
-  lv_obj_set_size(pad, layout::width, layout::height - layout::contentTop - 104);
+  ui::fit(pad, [pad] { lv_obj_set_size(pad, layout::width, layout::height - layout::contentTop - 104); });
   lv_obj_align(pad, LV_ALIGN_BOTTOM_MID, 0, 0);
 }
 

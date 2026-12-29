@@ -55,8 +55,29 @@ ffmpeg -i song.flac -b:a 192k song.mp3
 ffmpeg -i photo.webp -vf "scale='min(1600,iw)':-2" photo.jpg
 ```
 
-Quarter-turn playback (the arrows button) makes wide films larger. For that, convert at up to 502 pixels wide.
+Turn the watch to make wide films larger. For that, convert at up to 502 pixels wide.
+
+## Shape of the picture
+
+Films keep their shape. The player reads the pixel shape from the AVI header (`vprp`) or the JPEG pictures (JFIF density), because some converters store wide films in narrow pixels. *Menu > Picture size* offers:
+
+- **Fit:** all of the picture, with bars where the shape differs. The usual choice.
+- **Fill:** no bars; the edges are cut off.
+- **Original:** one pixel of the film is one pixel of the screen.
 
 ## Recordings
 
-*Settings > Sound > Record* saves the microphones as 16-bit mono WAV at 44.1 kHz in the `Recordings` folder, about 5 MB a minute.
+The Recorder saves 16-bit WAV files in the `Recordings` folder:
+
+| Quality | | Size |
+|---|---|---|
+| Low | 11 kHz, speech only | 1.3 MB a minute |
+| Standard | 22 kHz, clear speech | 2.6 MB a minute |
+| High | 44.1 kHz, both microphones mixed | 5.3 MB a minute |
+| Stereo | 44.1 kHz, one microphone per side | 10.6 MB a minute |
+
+While a recording runs, its file is brought up to date every four seconds, so that a flat battery costs only the last moments.
+
+## Drawings
+
+The Drawing Pad saves PNG files in the `Drawings` folder and opens every kind of picture in the table above. Saving a drawing made from a photograph asks for a new name; the original is not changed.

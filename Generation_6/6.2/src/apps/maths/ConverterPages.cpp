@@ -40,7 +40,7 @@ void editNumber(std::string& number, const std::string& key) {
 
 void BaseConverterPage::build() {
   lv_obj_t* top = ui::column(content(), 6);
-  lv_obj_set_width(top, layout::width - 2 * layout::margin);
+  lv_obj_set_width(top, LV_PCT(93));
   lv_obj_align(top, LV_ALIGN_TOP_MID, 0, 0);
   source = valueRow(top, fromButton, 104, [this] { chooseBase(state.fromBase); }, colors::text);
   target = valueRow(top, toButton, 104, [this] { chooseBase(state.toBase); }, colors::text);
@@ -95,7 +95,7 @@ void BaseConverterPage::rebuildKeys() {
     editNumber(state.baseNumber, key);
     update();
   });
-  lv_obj_set_size(keys, layout::width, layout::height - layout::contentTop - 124);
+  ui::fit(keys, [pad = keys] { lv_obj_set_size(pad, layout::width, layout::height - layout::contentTop - 124); });
   lv_obj_align(keys, LV_ALIGN_BOTTOM_MID, 0, 0);
   update();
 }
@@ -118,7 +118,7 @@ void BaseConverterPage::update() {
 
 void UnitConverterPage::build() {
   lv_obj_t* top = ui::column(content(), 8);
-  lv_obj_set_width(top, layout::width - 2 * layout::margin);
+  lv_obj_set_width(top, LV_PCT(93));
   lv_obj_align(top, LV_ALIGN_TOP_MID, 0, 0);
   source = valueRow(top, fromButton, 176, [this] { chooseUnit(state.fromUnit); }, colors::text);
   target = valueRow(top, toButton, 176, [this] { chooseUnit(state.toUnit); }, colors::text);
@@ -150,7 +150,7 @@ void UnitConverterPage::build() {
                                }
                                update();
                              });
-  lv_obj_set_size(pad, layout::width, layout::height - layout::contentTop - 124);
+  ui::fit(pad, [pad] { lv_obj_set_size(pad, layout::width, layout::height - layout::contentTop - 124); });
   lv_obj_align(pad, LV_ALIGN_BOTTOM_MID, 0, 0);
   update();
 }

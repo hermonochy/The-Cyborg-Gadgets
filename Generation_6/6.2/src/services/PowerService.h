@@ -53,6 +53,7 @@ class PowerService {
     Scheduler& scheduler;
     JobRunner& fileJobs;
     JobRunner& workJobs;
+    JobRunner& radioJobs;
     SettingsService& settings;
     TimeService& time;
     FileService& files;

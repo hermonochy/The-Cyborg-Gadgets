@@ -9,7 +9,10 @@ const char* signalIcon(int signal) { return signal > -60 ? icons::wifi : signal 
 class NetworkInfoPage : public Page {
  public:
   std::string title() const override { return "Connection"; }
-  void build() override { list = ui::scrollColumn(content()); }
+  void build() override {
+    list = ui::scrollColumn(content());
+    every(4000, [this] { system().wifi.refreshLink(); });
+  }
   void onShow() override { rebuild(); }
   void onEvent(const Event& event) override {
     if (event.type == EventType::WifiChanged || event.type == EventType::TimeChanged) rebuild();

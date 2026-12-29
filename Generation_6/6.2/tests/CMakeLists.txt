@@ -17,7 +17,7 @@ set(HELIX ${helix_SOURCE_DIR}/libhelix-mp3)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(MEDIA ${CMAKE_CURRENT_BINARY_DIR}/media)
-include_directories(${ROOT} ${ROOT}/src/apps ${ROOT}/tests/host/shim ${LIBRARIES}/lvgl ${LIBRARIES}/ArduinoJson/src
+include_directories(${ROOT} ${ROOT}/src/apps ${ROOT}/src/games/arcade ${ROOT}/tests/host/shim ${LIBRARIES}/lvgl ${LIBRARIES}/ArduinoJson/src
                     ${LIBRARIES}/JPEGDEC/src ${LIBRARIES}/PNGdec/src ${HELIX}/pub ${HELIX}/real)
 add_compile_definitions(LV_CONF_INCLUDE_SIMPLE __LINUX__ NO_SIMD PNG_MAX_BUFFERED_PIXELS=16386
                         TEST_DATA="${ROOT}/tests/data" MEDIA_FOLDER="${MEDIA}")
@@ -33,8 +33,8 @@ file(GLOB helixSources ${HELIX}/*.c ${HELIX}/real/*.c)
 set_source_files_properties(${helixSources} PROPERTIES COMPILE_OPTIONS "-include;${ROOT}/tests/host/shim/helix_generic.h")
 
 file(GLOB_RECURSE system CONFIGURE_DEPENDS ${ROOT}/src/core/*.cpp ${ROOT}/src/services/*.cpp ${ROOT}/src/media/*.cpp ${ROOT}/src/maths/*.cpp
-     ${ROOT}/src/ui/*.cpp ${ROOT}/src/ui/fonts/*.c ${ROOT}/src/apps/*.cpp)
-add_library(cyborg OBJECT ${system} ${ROOT}/src/hardware/ButtonRecognizer.cpp ${ROOT}/src/hardware/SleepSlice.cpp host/hardware/HostHardware.cpp)
+     ${ROOT}/src/graphics/*.cpp ${ROOT}/src/games/*.cpp ${ROOT}/src/ui/*.cpp ${ROOT}/src/ui/fonts/*.c ${ROOT}/src/apps/*.cpp)
+add_library(cyborg OBJECT ${system} ${ROOT}/src/hardware/ButtonRecognizer.cpp ${ROOT}/src/hardware/SleepSlice.cpp ${ROOT}/src/hardware/PixelRotation.cpp host/hardware/HostHardware.cpp)
 target_compile_options(cyborg PRIVATE -Wall -Wextra -Wno-maybe-uninitialized $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti;-fno-sanitize=vptr>)
 
 find_package(Threads REQUIRED)

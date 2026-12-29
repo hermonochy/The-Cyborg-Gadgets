@@ -24,6 +24,8 @@ class JsonStore {
   bool load(const char* name, JsonDocument& document);
   void save(const char* name, const JsonDocument& document);     // Returns at once; written on the file task.
   void saveNow(const char* name, const JsonDocument& document);  // For use just before sleep or power-off.
+  bool contains(const char* name) const;
+  void erase(const char* name);
   void eraseAll();
 
  private:

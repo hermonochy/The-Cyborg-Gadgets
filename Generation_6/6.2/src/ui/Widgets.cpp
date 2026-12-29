@@ -10,6 +10,7 @@ namespace {
 
 constexpr int rowPadding = 16;
 constexpr int iconColumn = 40;
+constexpr int backReach = 14;  // How far around its box the back button takes touches.
 
 struct Handler {
   std::shared_ptr<std::function<void(lv_event_t*)>> function;
@@ -34,6 +35,16 @@ void styleSurface(lv_obj_t* object, uint32_t fill) {
   lv_obj_set_style_radius(object, layout::radius, 0);
 }
 
+struct Fit {
+  lv_obj_t* object;
+  std::shared_ptr<Action> apply;
+};
+
+std::vector<Fit>& fits() {
+  static std::vector<Fit> registered;
+  return registered;
+}
+
 }  // namespace
 
 void on(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_event_t*)> handler) {
@@ -45,6 +56,23 @@ void on(lv_obj_t* object, lv_event_code_t code, std::function<void(lv_event_t*)>
 void onClick(lv_obj_t* object, Action action) {
   lv_obj_add_flag(object, LV_OBJ_FLAG_CLICKABLE);
   on(object, LV_EVENT_CLICKED, [action = std::move(action)](lv_event_t*) { action(); });
+}
+
+void fit(lv_obj_t* object, Action apply) {
+  apply();
+  fits().push_back({object, std::make_shared<Action>(std::move(apply))});
+  on(object, LV_EVENT_DELETE, [object](lv_event_t*) {
+    fits().erase(std::remove_if(fits().begin(), fits().end(), [object](const Fit& item) { return item.object == object; }), fits().end());
+  });
+}
+
+void applyFits() {
+  // Applying one may delete or add objects.
+  const std::vector<Fit> present = fits();
+  for (const Fit& item : present) {
+    const bool stillExists = std::any_of(fits().begin(), fits().end(), [&item](const Fit& other) { return other.apply == item.apply; });
+    if (stillExists) (*item.apply)();
+  }
 }
 
 lv_obj_t* box(lv_obj_t* parent) {
@@ -188,6 +216,30 @@ lv_obj_t* iconButton(lv_obj_t* parent, const char* icon, ButtonLook look, Action
   lv_obj_set_style_radius(object, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_pad_all(object, 0, 0);
   lv_obj_set_style_text_font(lv_obj_get_child(object, 0), size >= 80 ? fonts::iconLarge : fonts::icon, 0);
+  return object;
+}
+
+lv_obj_t* backButton(lv_obj_t* parent, Action action) {
+  lv_obj_t* object = iconButton(parent, icons::chevronLeft, ButtonLook::Quiet, std::move(action), layout::headerHeight);
+  lv_obj_set_width(object, layout::backWidth);
+  lv_obj_set_style_radius(object, layout::radius, 0);
+  lv_obj_set_style_text_font(lv_obj_get_child(object, 0), fonts::iconMedium, 0);
+  lv_obj_set_ext_click_area(object, backReach);
+  return object;
+}
+
+lv_obj_t* floatingButton(lv_obj_t* parent, const char* icon, Action action) {
+  lv_obj_t* object = iconButton(parent, icon, ButtonLook::Secondary, std::move(action), 56);
+  lv_obj_set_style_bg_opa(object, LV_OPA_80, 0);
+  return object;
+}
+
+lv_obj_t* floatingBackButton(lv_obj_t* parent, Action action) {
+  lv_obj_t* object = floatingButton(parent, icons::chevronLeft, std::move(action));
+  lv_obj_set_width(object, layout::backWidth);
+  lv_obj_set_style_text_font(lv_obj_get_child(object, 0), fonts::iconMedium, 0);
+  lv_obj_set_style_margin_right(object, 8, 0);
+  lv_obj_set_ext_click_area(object, backReach);
   return object;
 }
 
@@ -419,7 +471,8 @@ VirtualList::VirtualList(lv_obj_t* parent, Fill fill, std::function<void(size_t)
   lv_obj_set_size(extent, 1, 1);
   const auto tapped = std::make_shared<std::function<void(size_t)>>(std::move(whenTapped));
   const auto held = std::make_shared<std::function<void(size_t)>>(std::move(whenHeld));
-  const int visible = layout::height / (layout::rowHeight + spacing) + 3;
+  // Enough for the taller of the two orientations.
+  const int visible = std::max(layout::width, layout::height) / (layout::rowHeight + spacing) + 3;
   slots.resize(visible);
   for (int position = 0; position < visible; ++position) {
     Slot& slot = slots[position];

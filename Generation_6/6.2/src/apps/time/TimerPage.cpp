@@ -37,11 +37,22 @@ void TimerPage::build() {
     ui::dialogs::enterDuration("Timer", system().timer.durationSeconds(), [this](uint32_t seconds) { system().timer.start(seconds); });
   });
   presets = ui::row(column, 6);
-  lv_obj_set_width(presets, layout::width - 2 * layout::margin);
-  for (const uint32_t minutes : presetMinutes) {
-    ui::grow(ui::button(presets, std::to_string(minutes), ui::ButtonLook::Secondary, [this, minutes] { system().timer.start(minutes * 60); }));
-  }
   controls = ui::row(column, 24);
+  ui::fit(column, [this, column] {
+    const bool isWide = layout::isLandscape();
+    lv_obj_set_flex_flow(column, isWide ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_left(column, isWide ? 24 : 0, 0);
+    lv_obj_set_flex_flow(presets, isWide ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_row(presets, 8, 0);
+    lv_obj_set_style_pad_column(column, 26, 0);
+    lv_obj_set_width(presets, isWide ? 160 : 382);
+    lv_obj_set_width(controls, isWide ? 170 : LV_PCT(100));
+  });
+  for (const uint32_t minutes : presetMinutes) {
+    lv_obj_t* preset = ui::button(presets, std::to_string(minutes), ui::ButtonLook::Secondary, [this, minutes] { system().timer.start(minutes * 60); });
+    lv_obj_set_width(preset, 70);
+    lv_obj_set_style_pad_hor(preset, 4, 0);
+  }
   lv_obj_set_flex_align(controls, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   rebuildControls();
   every(100, [this] { update(); });

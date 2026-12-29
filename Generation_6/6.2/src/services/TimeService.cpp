@@ -83,6 +83,13 @@ void TimeService::startNetworkSync() {
   events.post({EventType::TimeChanged});
 }
 
+void TimeService::stopNetworkSync() {
+  NetworkTime::stop();
+  if (state != TimeSyncState::Running) return;
+  state = TimeSyncState::Failed;
+  events.post({EventType::TimeChanged});
+}
+
 void TimeService::handleNetworkTime() {
   // SNTP has already set the system clock.
   state = TimeSyncState::Succeeded;
