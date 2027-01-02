@@ -9,32 +9,19 @@ constexpr Vec2 corner{18, 50};
 constexpr float ballRadius = 11, holeRadius = 14;
 
 // # wall, O hole, S start, E goal, c coin, i ice, > < ^ v conveyor, k key, D door that all keys of the board open.
-constexpr const char* builtInLevels =
-    "###########\n#S..#....c#\n#...#.....#\n#...#..#..#\n#.......O.#\n####..#####\n#c........#\n#..O......#\n#....###..#\n#....#c...#\n#....#...E#\n###########\n---\n"
-    "###########\n#S....O..c#\n###.......#\n#c....###.#\n#..O..#...#\n#.....#.O.#\n#.#####...#\n#.....#..##\n#.O...#...#\n#....c#.O.#\n#..O....E.#\n###########\n---\n"
-    "###########\n#S..iiii.c#\n#...iiii..#\n#O.#####.O#\n#..#c..#..#\n#..#.O.#..#\n#..#...#..#\n#..##.##..#\n#O.......O#\n#..iiiii..#\n#c.iiEii..#\n###########\n---\n"
-    "###########\n#S.>>>>..c#\n#..>>>>...#\n#####O##..#\n#c........#\n#..<<<<...#\n#.O<<<<.O.#\n#..#####..#\n#..v...#..#\n#..v.O.#.c#\n#..v....E.#\n###########\n---\n"
-    "###########\n#S..#c.O.k#\n#...#.....#\n#.O.##.#..#\n#......#..#\n#..O...#O.#\n####D####.#\n#.....O...#\n#.O.....#.#\n#...O..c#.#\n#E....O.#c#\n###########\n---\n"
-    "###########\n#S.O...O.c#\n#.....O...#\n#O.O....O.#\n#....O....#\n#.O....O.O#\n#...O.....#\n#O.....O..#\n#..O.O...O#\n#.....c.O.#\n#cO..O...E#\n###########\n---\n"
-    "###########\n#S.ii#kiiO#\n#..ii#iiii#\n#O.ii#iiii#\n#..ii.iiii#\n#..ii#..O.#\n#D#########\n#...>>>>..#\n#.O.>>>>O.#\n#........c#\n#c..O...E.#\n###########\n---\n"
-    "###########\n#S....^..k#\n###.O.^...#\n#k..#.^.O.#\n#.O.#.#...#\n#...#.###.#\n#.#...#c..#\n#.###D#.O.#\n#.O...#...#\n#c....#.O.#\n#..O.E#...#\n###########\n";
 
 class MarbleGame : public Game {
  public:
   void start() override {
-    levels.clear();
-    const std::string text = asset("levels.txt", builtInLevels);
-    for (size_t at = 0; at < text.size();) {
-      const size_t end = text.find("---", at);
-      TileMap map = TileMap::fromText(text.substr(at, end == std::string::npos ? std::string::npos : end - at));
-      int x, y;
-      if (map.width() == columns && map.height() == rows && map.find('S', x, y) && map.find('E', x, y)) levels.push_back(std::move(map));
-      if (end == std::string::npos) break;
-      at = text.find('\n', end);
-      if (at == std::string::npos) break;
-      ++at;
-    }
-    if (levels.empty()) return finish("The level file has no levels");
+    loadAsset("levels.txt", [this](const std::string& text) {
+      levels.clear();
+      for (const std::string& part : levelsIn(text)) {
+        TileMap map = TileMap::fromText(part);
+        int x, y;
+        if (map.width() == columns && map.height() == rows && map.find('S', x, y) && map.find('E', x, y)) levels.push_back(std::move(map));
+      }
+      return !levels.empty();
+    });
     level = 0;
     falls = 0;
     clock = 0;
@@ -51,7 +38,7 @@ class MarbleGame : public Game {
       return;
     }
     levelClock += dt;
-    Vec2 lean = {tilt().steer(), -tilt().pull()};
+    Vec2 lean = tilt().lean();
     if (option("control") == 1) {
       stick.update(touch(), {0, 0, static_cast<float>(width()), static_cast<float>(height())});
       lean = stick.value();
@@ -263,7 +250,7 @@ class MarbleGame : public Game {
 const GameRegistration registration({"marble", "Marble Run", icons::marble, GameCategory::Sports, 20, "Tilt the watch and roll a marble past holes, ice and conveyors to the green goal.",
                                      "Hold the watch flat or at an angle that is comfortable; that becomes the neutral position. Tilt it to let the marble roll. Holes send it back to the start. Collect coins for points, and "
                                      "all keys to open the violet doors. Ice hardly slows the marble, and conveyors carry it along. If you prefer, drag to tilt the board with a finger: see the settings.",
-                                     ScoreKind::Points, {}, true, true, {{"control", "Control", {"Tilt", "Drag"}}}, [] { return std::make_unique<MarbleGame>(); }});
+                                     ScoreKind::Points, {}, true, true, {{"control", "Control", {"Tilt", "Drag"}}}, [] { return std::make_unique<MarbleGame>(); }, nullptr, {18, 0.25f}});
 
 }  // namespace
 

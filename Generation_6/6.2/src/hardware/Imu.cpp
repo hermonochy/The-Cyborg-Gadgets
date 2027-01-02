@@ -47,8 +47,8 @@ void Imu::setMode(Mode newMode, uint8_t wakeThresholdMg) {
       chip->enableAccelerometer();
       break;
     case Mode::Full:
-      chip->configAccelerometer(SensorQMI8658::ACC_RANGE_4G, SensorQMI8658::ACC_ODR_125Hz, SensorQMI8658::LPF_MODE_0);
-      chip->configGyroscope(SensorQMI8658::GYR_RANGE_512DPS, SensorQMI8658::GYR_ODR_112_1Hz, SensorQMI8658::LPF_MODE_3);
+      chip->configAccelerometer(SensorQMI8658::ACC_RANGE_4G, SensorQMI8658::ACC_ODR_250Hz, SensorQMI8658::LPF_MODE_2);
+      chip->configGyroscope(SensorQMI8658::GYR_RANGE_512DPS, SensorQMI8658::GYR_ODR_224_2Hz, SensorQMI8658::LPF_MODE_3);
       chip->enableAccelerometer();
       chip->enableGyroscope();
       break;

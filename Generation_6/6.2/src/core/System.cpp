@@ -1,11 +1,16 @@
 #include "System.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include "../config/Version.h"
 #include "../games/framework/GameRecords.h"
 #include "../hardware/SystemInfo.h"
+#include "../scripting/ScriptService.h"
+#include "../services/BuiltInFiles.h"
+#include "../ui/Clipboard.h"
 #include "../ui/Widgets.h"
+#include "InternalStack.h"
 #include "Log.h"
 #include "Memory.h"
 
@@ -13,8 +18,9 @@ namespace cyborg {
 
 namespace {
 
-constexpr TaskConfig fileTask{"files", 10240, 2, Core::System};
-constexpr TaskConfig workTask{"work", 12288, 1, Core::System};
+constexpr TaskConfig fileTask{"files", 12288, 2, Core::System, true};
+constexpr TaskConfig workTask{"work", 16384, 1, Core::System, true};
+constexpr TaskConfig deepTask{"deep", 98304, 1, Core::System, true};
 constexpr TaskConfig radioTask{"radio", 7168, 3, Core::System};
 constexpr int linesPerBuffer = 30;  // Even, because the panel only accepts even rows.
 constexpr uint32_t cardCheckMs = 4000;
@@ -31,9 +37,11 @@ System& System::instance() {
 System::System()
     : fileJobs(loop, fileTask),
       workJobs(loop, workTask),
+      deepJobs(loop, deepTask),
       radioJobs(loop, radioTask),
       power({events, scheduler, fileJobs, workJobs, radioJobs, settings, time, files, audio, alarms, notifications, wifi, bluetooth, motion, display, touch,
-             buttons, powerChip}) {}
+             buttons, powerChip}),
+      scripts(std::make_unique<ScriptService>(*this)) {}
 
 void System::begin() {
   sleepcontrol::releaseHeldPins();
@@ -44,7 +52,9 @@ void System::begin() {
 
   systeminfo::seedRandom();
   systeminfo::keepInternalMemoryFree();
+  internalstack::begin();
   settings.begin();
+  lock.begin();
   crashReport = systeminfo::takeCrashReport();
   if (!crashReport.empty()) logError("system", "the last session ended in a crash\n%s", crashReport.c_str());
   fileJobs.begin();
@@ -58,6 +68,7 @@ void System::begin() {
   vibrator.begin();
   audioCodec.begin();
   files.begin();
+  fileJobs.submit([this] { installBuiltInFiles(files, store); });
 
   time.begin();
   audio.begin();
@@ -69,11 +80,18 @@ void System::begin() {
   stopwatch.begin();
   calendar.begin();
   motion.begin();
+  lookup.begin();
   wifi.begin();
   bluetooth.begin();
   web.begin();
+  mail.begin();
+  downloads.whenDone = [this](const DownloadService::Item& item) {
+    const std::string name = paths::name(item.path);
+    shell.toast(item.state == DownloadService::State::Done ? "Saved " + name : name + ": " + item.problem);
+  };
   media.begin();
   recorder.begin();
+  scripts->begin();
 
   buttons.begin([this](ButtonId id, ButtonGesture gesture) { loop.post([this, id, gesture] { pressButton(id, gesture); }); },
                 [this] {
@@ -95,6 +113,11 @@ void System::begin() {
     recorder.finishNow();
     apps.saveSession();
   });
+  power.afterScreenOff = [this] { lock.noteScreenOff(); };
+  power.beforeScreenOn = [this] {
+    lock.lockIfDue();
+    shell.drawLockNow();
+  };
   apps.begin();
   shell.begin();
   orientation.begin([this](ScreenOrientation turned) { turnScreen(turned); });
@@ -106,7 +129,10 @@ void System::begin() {
 void System::beginGraphics() {
   lv_init();
   lv_tick_set_cb(uptimeMs);
-  lv_log_register_print_cb([](lv_log_level_t, const char* text) { logWarning("lvgl", "%s", text); });
+  lv_log_register_print_cb([](lv_log_level_t, const char* text) {
+    if (std::strstr(text, "glyph dsc. not found")) return;  // Usual for foreign writing, and a line for each letter takes long.
+    logWarning("lvgl", "%s", text);
+  });
 
   const size_t bytes = board::screenWidth * linesPerBuffer * sizeof(uint16_t);
   static HeapArray<uint8_t> first = allocateFast<uint8_t>(bytes), second = allocateFast<uint8_t>(bytes);
@@ -162,6 +188,7 @@ void System::runOnce(uint32_t longestWaitMs) {
   loop.drain();
   scheduler.run(time.nowUtcMs());
   power.run();
+  scripts->supervise();
   settings.saveIfDue();
   checkCard();
 
@@ -198,7 +225,7 @@ void System::checkCard() {
 }
 
 void System::pressButton(ButtonId id, ButtonGesture gesture) {
-  events.post({EventType::ButtonGesture, static_cast<int>(gesture), static_cast<uint32_t>(id)});
+  if (!lock.isLocked()) events.post({EventType::ButtonGesture, static_cast<int>(gesture), static_cast<uint32_t>(id)});
   if (notifications.currentAlert()) {
     notifications.answer(AlertOutcome::Dismissed);
     return;
@@ -221,6 +248,8 @@ void System::pressButton(ButtonId id, ButtonGesture gesture) {
 }
 
 void System::perform(ButtonAction action) {
+  const bool isHarmless = action == ButtonAction::ToggleScreen || action == ButtonAction::PlayPause || action == ButtonAction::VolumeUp || action == ButtonAction::VolumeDown;
+  if (lock.isLocked() && !isHarmless) return;
   switch (action) {
     case ButtonAction::None:
       break;
@@ -281,11 +310,29 @@ void System::factoryReset(bool eraseCard) {
       },
       [this] {
         wifi.forgetAll();
+        identity.renew();
+        lock.removePin();
+        mail.removeAccount();
         motion.clearCalibration();
         GameRecords::eraseAll();
         settings.reset();
         systeminfo::restart();
       });
+}
+
+void System::eraseTraces() {
+  apps.home();
+  loop.post([this] {
+    apps.forgetRecent();
+    notifications.clear();
+    downloads.clearFinished();
+    lookup.forget();
+    ui::clipboard().clear();
+    for (const AppDescriptor& descriptor : AppRegistration::all()) {
+      if (descriptor.eraseTraces) descriptor.eraseTraces(*this);
+    }
+    store.erase("session");
+  });
 }
 
 }  // namespace cyborg

@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../core/EventBus.h"
+#include "LockScreen.h"
 #include "WatchFace.h"
 
 namespace cyborg {
@@ -32,16 +33,18 @@ class Shell {
 
   bool closeOverlay();  // The top dialog, panel or the launcher. False when only an application or the watch face shows.
   void closeAllOverlays();
+  void refusePin();
+  void drawLockNow();  // While the screen is still dark, so that nothing else is seen for a moment.
   bool isAnythingOnTop() const;  // Dialogs, messages, alerts or the recording indicator.
 
  private:
   void buildHome();
-  void buildLauncher();
   void buildStatusBar();
   void applyWatchFace();
   void updateStatusBar();
   void updateRecordingIndicator();
   void updateSecond();
+  void updateLock();
   void openPanel(bool recentsOnly);
   void closePanel();
   void fillQuickPanel(lv_obj_t* list);
@@ -64,6 +67,7 @@ class Shell {
   bool panelShowsRecents = false;
   lv_obj_t* toastBox = nullptr;
   lv_obj_t* alertBox = nullptr;
+  std::unique_ptr<LockScreen> lockScreen;
   std::unique_ptr<WatchFace> face;
   int faceIndex = -1;
 };

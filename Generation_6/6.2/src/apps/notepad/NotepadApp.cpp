@@ -36,7 +36,7 @@ class NotepadApp : public App {
   void onOpen(const LaunchArguments& arguments) override {
     load();
     if (!arguments.path.empty()) {
-      show<EditorPage>(state, arguments.path);
+      show<EditorPage>(state, arguments.path).goToLine(std::atoi(arguments.text.c_str()));
       return;
     }
     show<NotesPage>(state);
@@ -91,8 +91,15 @@ class NotepadApp : public App {
 const AppRegistration registration({"notepad", "Notepad", icons::notes, 110, [] { return std::make_unique<NotepadApp>(); },
                                     {{"txt", FileKind::Text}, {"md", FileKind::Text}, {"csv", FileKind::Text}, {"json", FileKind::Text}, {"log", FileKind::Text},
                                      {"ini", FileKind::Text}, {"cfg", FileKind::Text}, {"conf", FileKind::Text}, {"yaml", FileKind::Text}, {"yml", FileKind::Text},
-                                     {"xml", FileKind::Text}, {"html", FileKind::Text}, {"css", FileKind::Text}, {"js", FileKind::Text}, {"py", FileKind::Text},
-                                     {"c", FileKind::Text}, {"cpp", FileKind::Text}, {"h", FileKind::Text}, {"ino", FileKind::Text}}});
+                                     {"xml", FileKind::Text}, {"html", FileKind::Text}, {"css", FileKind::Text}, {"js", FileKind::Text},
+                                     {"c", FileKind::Text}, {"cpp", FileKind::Text}, {"h", FileKind::Text}, {"ino", FileKind::Text}},
+                                    {"py"},
+                                    [](System& system) {
+                                      JsonDocument document(LargeJsonAllocator::instance());
+                                      if (!system.store.load(storeName, document)) return;
+                                      document.remove("recent");
+                                      system.store.save(storeName, document);
+                                    }});
 
 }  // namespace
 

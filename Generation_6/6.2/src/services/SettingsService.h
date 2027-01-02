@@ -16,6 +16,8 @@ enum class ButtonAction : uint8_t {
   None, Back, Home, ToggleScreen, Launcher, RecentApps, QuickSettings, PlayPause, VolumeUp, VolumeDown, Stopwatch, SleepMenu,
 };
 inline constexpr int buttonActionCount = 12;
+enum class WifiAddressRule : uint8_t { Factory, PerNetwork, Daily, EveryTime };
+enum class NameLookup : uint8_t { Network, Quad9, DigitaleGesellschaft };  // Who is asked for the addresses of servers.
 
 struct SystemSettings {
   uint8_t brightness = 60;
@@ -43,6 +45,22 @@ struct SystemSettings {
   bool wifiOffWithScreen = true;
   bool bluetoothEnabled = false;
   std::string deviceName = "Cyborg Watch";
+
+  WifiAddressRule wifiAddress = WifiAddressRule::Daily;
+  bool tellsNetworksName = false;     // Sends deviceName to each network that is joined.
+  bool scansQuietly = true;           // Listens for networks instead of calling for them.
+  bool joinsOpenNetworks = true;      // By itself, when they are saved. Anyone can set up one of the same name.
+  bool wifiOnlyWhenNeeded = false;
+  bool isAlwaysDiscoverable = false;  // By Bluetooth. Otherwise only while the Gadgets page is open.
+  NameLookup nameLookup = NameLookup::Quad9;
+  bool asksNetworkInstead = true;     // When the private lookup cannot be reached.
+  bool preciseWeather = false;        // Otherwise the forecast is asked for a point within about a kilometre.
+  uint16_t lockAfterSeconds = 0;      // After the screen went off. Only counts when there is a PIN.
+  bool showsMessagesWhenLocked = false;
+
+  uint16_t mailCheckMinutes = 60;     // Zero looks only when the Mail application is opened.
+  bool mailNotifies = true;
+  bool mailShowsSender = true;        // In notifications; otherwise only that something has arrived.
 
   MotionWake motionWake = MotionWake::WristRaise;
   uint8_t motionThresholdMg = 120;

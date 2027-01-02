@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -7,6 +8,7 @@
 #include "../core/JobRunner.h"
 #include "../core/Scheduler.h"
 #include "../hardware/WifiRadio.h"
+#include "RadioIdentity.h"
 #include "SettingsService.h"
 #include "TimeService.h"
 
@@ -19,9 +21,14 @@ class WifiService {
   static constexpr size_t maximumSavedNetworks = 10;
 
   WifiService(MainLoop& mainLoop, EventBus& eventBus, JobRunner& jobRunner, Scheduler& deadlineScheduler, SettingsService& settingsService,
-              TimeService& timeService);
+              TimeService& timeService, RadioIdentity& radioIdentity);
 
   void begin();
+
+  // Whoever needs a connection holds one of these. Meanwhile the radio stays on, or comes back on, even with the screen
+  // off or set to work only when needed; but not when the user has switched Wi-Fi off.
+  using Use = std::shared_ptr<void>;
+  [[nodiscard]] Use use();
 
   void setEnabled(bool enabled);
   bool isEnabled() const { return settings.get().wifiEnabled; }
@@ -44,8 +51,15 @@ class WifiService {
   const WifiLinkInfo& linkInfo() const { return link; }  // As of the last refresh.
   void refreshLink();                                    // Announces WifiChanged when the numbers have arrived.
 
+  bool isResting() const { return isEnabled() && current == WifiState::Off; }  // Until somebody needs it.
+  bool isAvailable() const;  // Connected, or able to be when somebody needs it.
+  void syncTime();           // Asks the time servers, now or as soon as a resting radio is back.
+  std::string timeSyncHint() const;
+  void restart();  // Leaves the network and joins again, with a new address if the settings ask for one.
+
   void suspend();  // Turns the radio off without changing the setting; used while the screen is off or asleep.
   void resume();
+  void shutDown();  // For good, whoever needs it.
 
  private:
   struct Credentials {
@@ -53,6 +67,8 @@ class WifiService {
     std::string password;
   };
 
+  bool isWanted() const;
+  void settle();  // Switches the radio on or off as it is wanted.
   void turnOn();
   void turnOff();
   void handleRadio(WifiRadioEvent event);
@@ -73,6 +89,8 @@ class WifiService {
   Scheduler& scheduler;
   SettingsService& settings;
   TimeService& time;
+  RadioIdentity& identity;
+  EventBus::Subscription subscription;
   WifiRadio radio;
   std::vector<WifiNetwork> found;
   std::vector<Credentials> saved;
@@ -84,6 +102,10 @@ class WifiService {
   bool connectAfterScan = false;
   bool heldOff = false;  // The user pressed Disconnect.
   bool suspended = false;
+  bool hasEnded = false;
+  bool isTimeWanted = false;
+  int uses = 0;
+  uint32_t lastUsedMs = 0;
   bool refreshing = false;
   WifiLinkInfo link;
   uint32_t session = 0;  // Counts connections and radio restarts, so that late answers can be told apart.

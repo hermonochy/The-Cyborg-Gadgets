@@ -10,6 +10,7 @@ namespace {
 
 constexpr size_t maximumDevices = 40;
 constexpr size_t maximumWaitingMessages = 32;
+constexpr uint32_t newAddressAfterMs = 15 * 60000;
 
 }  // namespace
 
@@ -36,6 +37,11 @@ void BluetoothService::begin() {
     });
   };
   radio.begin(std::move(handlers));
+  scheduler.add([this](int64_t nowMs) { return ready ? nowMs + std::max<int32_t>(0, static_cast<int32_t>(addressSinceMs + newAddressAfterMs - uptimeMs())) : noDeadline; },
+                [this](int64_t) { changeAddress(); }, false);
+  subscription = events.subscribe([this](const Event& event) {
+    if (event.type == EventType::SettingsChanged) applyVisibility();
+  });
   if (isEnabled()) turnOn();
 }
 
@@ -52,15 +58,41 @@ void BluetoothService::setEnabled(bool enabled) {
 
 void BluetoothService::turnOn() {
   auto started = std::make_shared<bool>(false);
-  jobs.submit([this, started, name = settings.get().deviceName] { *started = radio.on(name); },
+  jobs.submit([this, started] { *started = radio.on(); },
               [this, started] {
+                if (!isEnabled() || suspended) return;
                 ready = *started;
+                shownVisible = false;
+                changeAddress();
+                applyVisibility();
                 events.post({EventType::BluetoothChanged});
               });
 }
 
+void BluetoothService::changeAddress() {
+  if (!ready) return;
+  addressSinceMs = uptimeMs();
+  scheduler.invalidate();
+  if (isScanning() || isLinked()) return;
+  const RadioAddress address = settings.get().wifiAddress == WifiAddressRule::Factory ? RadioAddress{} : randomRadioAddress();
+  jobs.submit([this, address] { radio.useAddress(address); });
+}
+
+void BluetoothService::setWantsToBeFound(bool wanted) {
+  if (wanted && !wantsToBeFound) changeAddress();
+  wantsToBeFound = wanted;
+  applyVisibility();
+}
+
+void BluetoothService::applyVisibility() {
+  const bool wanted = wantsToBeFound || settings.get().isAlwaysDiscoverable;
+  if (!ready || wanted == shownVisible) return;
+  shownVisible = wanted;
+  jobs.submit([this, wanted, name = settings.get().deviceName] { radio.setVisible(wanted, name); });
+}
+
 void BluetoothService::turnOff() {
-  ready = scanning = connecting = false;
+  ready = scanning = connecting = shownVisible = false;
   found.clear();
   peer.clear();
   jobs.submit([this] { radio.off(); });

@@ -84,7 +84,7 @@ The **view** is `{isWide, scale, stepsPerSecond}`. `{true, 2}` means held sidewa
 |---|---|
 | Touch | `touch().isDown`, `.pressed`, `.released`, `.tapped`, `.swipe`, `.position`, `.start`, `.moved` |
 | Sticks and buttons | `VirtualStick`, `VirtualButton`; one finger at a time |
-| Tilt | `tilt().steer()` and `tilt().pull()`, −1 to 1, filtered and calibrated |
+| Tilt | `tilt().steer()` and `tilt().pull()`, or both as `tilt().lean()`, −1 to 1, filtered, calibrated and with the player's settings applied. `TiltProfile` at the end of `GameInfo` sets the angle for full effect and how fine the middle is |
 | Drawing | `Painter`: boxes, circles, lines, polygons, gradients, sprites from text, text and icons |
 | 3D | `Scene3D`, `Camera` and `Mesh` in `src/graphics/Scene3D.h`: flat polygons, near clipping, depth order, haze |
 | Mathematics | `Vec2`, `Vec3`, `Rotation`, `Box`, `mix`, `approach`, `easing`, collision tests in `src/graphics/Vectors.h` |
@@ -92,7 +92,7 @@ The **view** is `{isWide, scale, stepsPerSecond}`. `{true, 2}` means held sidewa
 | Sound | `audio().play(sounds::coin)` or your own `Sound`; `setTone` for engines; `startTune(tunes::chase)` |
 | Chance | `random()`; or your own `GameRandom(seed)` for a world that must be the same every time |
 | Settings | `option("speed")` gives the index of the chosen value |
-| Files | `asset("levels.txt", builtIn)` reads `Games/<id>/levels.txt` from the card or falls back to the built-in text |
+| Files | `loadAsset("levels.txt", accept)` offers `Games/<id>/levels.txt` from the card, from internal storage and from the firmware, until `accept` returns true. Put the file into `data/files/Games/<id>` and run `tools/pack_data.py` |
 
 ## Rules worth keeping
 

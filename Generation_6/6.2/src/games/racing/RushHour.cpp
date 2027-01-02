@@ -312,7 +312,7 @@ class RushHourGame : public Game {
 const GameRegistration registration({"rushhour", "Rush Hour", icons::car, GameCategory::Racing, 20, "Weave through endless traffic that gets faster and faster.",
                                      "Drag left and right to steer and slide down to brake, or steer by tilting the watch and touch the screen to brake. Every overtaken car counts, more so in quick "
                                      "succession and when it was close. An orange light shows who is about to change lanes. The third crash ends the ride.",
-                                     ScoreKind::Points, {}, true, false, {drivingOption(), {"road", "Road", {"One way", "Oncoming traffic"}}}, [] { return std::make_unique<RushHourGame>(); }, "road"});
+                                     ScoreKind::Points, {}, true, false, {drivingOption(), {"road", "Road", {"One way", "Oncoming traffic"}}}, [] { return std::make_unique<RushHourGame>(); }, "road", drivingTilt});
 
 }  // namespace
 

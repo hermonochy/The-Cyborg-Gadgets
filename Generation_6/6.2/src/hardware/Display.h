@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 
 #include "../core/Memory.h"
 #include "../core/Rtos.h"
@@ -28,7 +29,8 @@ class Display {
 
   void setBrightness(uint8_t percent);
   void sleep();
-  void wake();
+  // prepare draws what is to be seen first, while the screen is still dark.
+  void wake(const std::function<void()>& prepare = nullptr);
 
  private:
   struct FlushJob {

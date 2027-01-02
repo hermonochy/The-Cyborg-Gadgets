@@ -4,6 +4,7 @@
 #include "../../AppKit.h"
 #include "../../config/Version.h"
 #include "../../hardware/SystemInfo.h"
+#include "../../services/BuiltInFiles.h"
 #include "SettingsPages.h"
 
 namespace cyborg {
@@ -222,6 +223,14 @@ void StoragePage::rebuild() {
       confirmErase(root, name);
     });
   }
+  ui::listRow(list, icons::restart, "Game data and examples", "Bring back what is missing", [this] {
+    const auto written = std::make_shared<int>(0);
+    FileService& files = system().files;
+    inBackground(system().fileJobs, [&files, written] { *written = restoreBuiltInFiles(files); }, [this, written] {
+      system().shell.toast(*written < 0 ? "Internal storage cannot be written" : *written == 0 ? "Nothing is missing" : counted(static_cast<size_t>(*written), "file is", "files are") + " back");
+      rebuild();
+    });
+  });
 }
 
 void StoragePage::confirmErase(const std::string& root, const std::string& volumeName) {

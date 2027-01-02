@@ -14,11 +14,15 @@
 #include "../services/AudioService.h"
 #include "../services/BluetoothService.h"
 #include "../services/CalendarService.h"
+#include "../services/DownloadService.h"
 #include "../services/FileService.h"
 #include "../services/JsonStore.h"
+#include "../services/LockService.h"
+#include "../services/MailService.h"
 #include "../services/MediaPlayer.h"
 #include "../services/MetronomeService.h"
 #include "../services/MotionService.h"
+#include "../services/NameLookupService.h"
 #include "../services/NotificationService.h"
 #include "../services/OrientationService.h"
 #include "../services/PowerService.h"
@@ -38,6 +42,8 @@
 
 namespace cyborg {
 
+class ScriptService;
+
 // Owns everything and connects it. Applications reach any service through Page::system().
 // Members are declared in the order they depend on each other.
 class System {
@@ -50,12 +56,15 @@ class System {
 
   void pressButton(ButtonId id, ButtonGesture gesture);  // What the side buttons do, as chosen in the settings.
   void factoryReset(bool eraseCard);  // Restarts when done.
+  // Forgets what was looked at and looked for, in every application. What the user has made or saved stays.
+  void eraseTraces();
 
   MainLoop loop;
   EventBus events{loop};
   Scheduler scheduler;
   JobRunner fileJobs;  // Everything that changes the user's files, in order.
   JobRunner workJobs;  // Calculations, decoding and other short work.
+  JobRunner deepJobs;  // Building web pages, which nests deeply. Never writes files.
   JobRunner radioJobs;  // Calls into the Wi-Fi and Bluetooth drivers, which may take seconds.
 
   I2cBus i2c;
@@ -71,6 +80,7 @@ class System {
   InternalFlash internalFlash;
 
   SettingsService settings{events};
+  LockService lock{events, workJobs, settings};
   FileService files{events, sdCard, internalFlash};
   JsonStore store{files, workJobs};
   TimeService time{loop, events, scheduler, settings, realTimeClock};
@@ -83,15 +93,20 @@ class System {
   MetronomeService metronome{events, audio};
   MotionService motion{events, settings, imu};
   OrientationService orientation{events, settings, motion};
-  WifiService wifi{loop, events, radioJobs, scheduler, settings, time};
-  BluetoothService bluetooth{loop, events, radioJobs, settings};
+  RadioIdentity identity{settings, time};
+  WifiService wifi{loop, events, radioJobs, scheduler, settings, time, identity};
+  NameLookupService lookup{loop, events, scheduler, settings, time};
+  BluetoothService bluetooth{loop, events, radioJobs, scheduler, settings};
   PowerService power;
   WebService web{loop, events, time, wifi, power};
+  DownloadService downloads{events, fileJobs, files, web};
+  MailService mail{loop, events, scheduler, settings, time, store, files, wifi, power, notifications};
   MediaPlayer media{loop, events, workJobs, files, audio, power};
   VideoPlayer video{loop, events, workJobs, files, audio};
   RecorderService recorder{loop, events, workJobs, files, audio, media, notifications, power, time, store};
 
   Shell shell{*this};
+  const std::unique_ptr<ScriptService> scripts;
   AppManager apps{*this};
 
   const std::string& lastCrash() const { return crashReport; }  // From before this start; usually empty.

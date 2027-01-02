@@ -16,7 +16,7 @@ class JobRunner {
 
   JobRunner(MainLoop& mainLoop, const TaskConfig& taskConfig) : loop(mainLoop), config(taskConfig) {}
 
-  bool begin();
+  bool begin();  // Otherwise the task starts with the first job.
   void submit(Work work, Work whenDone = nullptr);
   bool isBusy() const { return outstanding > 0; }     // Includes completion callbacks that have not run yet.
   bool isWorking() const { return working > 0; }      // Work still to be done on the background task.
@@ -31,6 +31,7 @@ class JobRunner {
 
   MainLoop& loop;
   TaskConfig config;
+  std::atomic<bool> hasTask{false};
   Mutex mutex;
   Signal signal;
   std::deque<Job> jobs;

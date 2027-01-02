@@ -70,6 +70,7 @@ void BlockScaler::place(const uint16_t* block, int x, int y, int width, int heig
       continue;
     }
     const Span across = rowSpans[y + row];
+    const int leftmost = std::min(columns[0].from, columns[width - 1].from), rightmost = std::max(columns[0].to, columns[width - 1].to);
     for (int line = across.from; line < across.to; ++line) {
       if (isSideways) {
         for (int offset = 0; offset < width; ++offset) {
@@ -77,6 +78,10 @@ void BlockScaler::place(const uint16_t* block, int x, int y, int width, int heig
         }
       } else {
         uint16_t* target = frame + line * targetWidth;
+        if (line > across.from) {  // The same again when the picture is enlarged.
+          std::memcpy(target + leftmost, target - targetWidth + leftmost, (rightmost - leftmost) * sizeof(uint16_t));
+          continue;
+        }
         for (int offset = 0; offset < width; ++offset) {
           for (int column = columns[offset].from; column < columns[offset].to; ++column) target[column] = source[offset];
         }

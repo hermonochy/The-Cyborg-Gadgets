@@ -6,7 +6,7 @@
 
 namespace cyborg {
 
-enum class FileKind : uint8_t { Folder, Text, Image, Audio, Video, Other };
+enum class FileKind : uint8_t { Folder, Text, Image, Audio, Video, Document, Other };
 
 FileKind kindOfFile(const std::string& nameOrPath);
 const char* iconOf(FileKind kind);

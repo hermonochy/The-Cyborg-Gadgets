@@ -5,10 +5,9 @@ namespace cyborg {
 namespace {
 
 constexpr float longestTap = 0.3f;
-constexpr float fullTilt = toRadians(25);
-constexpr float accelerometerTrust = 1.6f;  // Per second. Corrects the gyroscope within about half a second.
-
-Vec3 toVec3(const Vector3& v) { return {v.x, v.y, v.z}; }
+constexpr float restSeconds = 0.2f;        // How long the neutral position is watched.
+constexpr float longestWaitSeconds = 2.5f;  // For a hand that does not come to rest.
+constexpr float samePositionDegrees = 12;
 
 }  // namespace
 
@@ -93,73 +92,96 @@ void VirtualButton::draw(Painter& painter, uint16_t color, const lv_font_t* font
 // ---- Tilt ----
 
 void TiltControl::begin(MotionService& service, ScreenOrientation orientation, const TiltSettings& chosen) {
-  settings = chosen;
-  hasEstimate = false;
-  axes = {};
-  calibrate();
-  // The sensor's X axis points to the top edge of the upright watch, Y to its right edge.
-  const Vec3 top = {1, 0, 0}, right = {0, 1, 0};
-  switch (orientation) {
-    case ScreenOrientation::Portrait:
-      screenUp = top, screenRight = right;
-      break;
-    case ScreenOrientation::LeftEdgeUp:
-      screenUp = -right, screenRight = top;
-      break;
-    case ScreenOrientation::UpsideDown:
-      screenUp = -top, screenRight = -right;
-      break;
-    case ScreenOrientation::RightEdgeUp:
-      screenUp = right, screenRight = -top;
-      break;
-  }
+  begin(orientation, chosen);
   motion = service.isAvailable() ? &service : nullptr;
   if (motion) stream = motion->stream();
 }
 
-void TiltControl::update(float dt) {
-  if (!motion) return;
-  const MotionSample sample = motion->latest();
-  feed(sample.acceleration, sample.rotation, dt);
+void TiltControl::begin(ScreenOrientation orientation, const TiltSettings& chosen) {
+  settings = chosen;
+  motion = nullptr;
+  startWaiting();
+  // The sensor's X axis points to the top edge of the upright watch, Y to its right edge.
+  const Vec3 top = {1, 0, 0}, right = {0, 1, 0};
+  switch (orientation) {
+    case ScreenOrientation::Portrait:
+      screenRight = right;
+      break;
+    case ScreenOrientation::LeftEdgeUp:
+      screenRight = top;
+      break;
+    case ScreenOrientation::UpsideDown:
+      screenRight = -right;
+      break;
+    case ScreenOrientation::RightEdgeUp:
+      screenRight = -top;
+      break;
+  }
 }
 
-void TiltControl::feed(const Vector3& accelerationG, const Vector3& degreesPerSecond, float dt) {
-  const Vec3 measured = toVec3(accelerationG);
-  const float strength = measured.length();
-  if (strength < 0.05f) return;  // No sample yet.
-  if (!hasEstimate) {
-    upwards = measured / strength;
-    hasEstimate = true;
-  }
-  // Directions fixed to the world turn against the watch when seen from the watch.
-  const Vec3 rate = toVec3(degreesPerSecond) * (pi / 180);
-  upwards += upwards.cross(rate) * dt;
-  // Shaking and knocks change the length of the reading. It then says little about which way is up.
-  const float trust = std::clamp(1 - std::fabs(strength - 1) * 3, 0.0f, 1.0f) * accelerometerTrust * dt;
-  upwards = mix(upwards, measured / strength, std::min(1.0f, trust)).normalized();
+void TiltControl::calibrate() {
+  hasNeutral = false;
+  startWaiting();
+}
 
-  const Vec3 screenOut = {0, 0, -1};
-  const float along = upwards.dot(screenUp), out = upwards.dot(screenOut);
-  const Vec2 held = {-std::atan2(upwards.dot(screenRight), std::hypot(along, out)), std::atan2(along, out)};
-  if (calibrationLeft > 0) {
-    if (calibrationLeft == calibrationSamples) neutralSum = {};
-    // Averaged as differences, because the angles may wrap around.
-    if (calibrationLeft == calibrationSamples) neutral = held;
-    neutralSum += {held.x - neutral.x, wrapAngle(held.y - neutral.y)};
-    if (--calibrationLeft == 0) neutral += neutralSum / calibrationSamples;
-    axes = {};
+void TiltControl::startWaiting() {
+  isWaiting = true;
+  waitedFor = gatheredFor = 0;
+  gathered = {};
+  axes = speed = {};
+}
+
+void TiltControl::update(float dt) {
+  if (motion) follow(motion->attitude(), dt);
+}
+
+void TiltControl::follow(const Attitude& attitude, float dt) {
+  if (isWaiting) {
+    waitedFor += dt;
+    const bool isLate = waitedFor > longestWaitSeconds;
+    if (attitude.isKnown && ((attitude.isSteady && attitude.isSettled) || isLate)) {
+      gathered += attitude.up;
+      gatheredFor += dt;
+    } else {
+      gathered = {};
+      gatheredFor = 0;
+    }
+    if (waitedFor > longestWaitSeconds + 1) isWaiting = false;  // The sensor does not answer.
+    if (gatheredFor < restSeconds) return;
+    isWaiting = false;
+    const Vec3 held = gathered.normalized();
+    if (hasNeutral && held.dot(neutral) > std::cos(toRadians(samePositionDegrees))) return;
+    neutral = held;
+    hasNeutral = true;
+    // To the right and to the top as seen by the player, but level with the neutral position. Turning the watch like a
+    // steering wheel and lowering one side then both count, whatever suits the way it is held.
+    neutralRight = screenRight - neutral * neutral.dot(screenRight);
+    if (neutralRight.length() < 0.35f) neutralRight = neutral.cross(Vec3{0, 0, -1});  // Standing on its side.
+    neutralRight = neutralRight.normalized();
+    neutralUp = neutral.cross(neutralRight);
     return;
   }
-  const Vec2 wanted = {shaped(held.x - neutral.x), shaped(wrapAngle(held.y - neutral.y)) * (settings.invertsPitch ? -1.0f : 1.0f)};
-  axes = mix(axes, wanted, easing(dt, 0.03f));
+  if (!attitude.isKnown) return;
+  const float along = std::max(0.05f, attitude.up.dot(neutral));
+  const Vec2 wanted = {shaped(-std::atan2(attitude.up.dot(neutralRight), along)) * (settings.invertsSteer ? -1.0f : 1.0f), shaped(std::atan2(attitude.up.dot(neutralUp), along)) * (settings.invertsPitch ? -1.0f : 1.0f)};
+  // Slow changes are smoothed a lot and quick ones hardly at all, so that the hand's trembling disappears without delay.
+  const auto follow = [&](float& axis, float& rate, float target) {
+    const float change = (target - axis) / std::max(dt, 0.001f);
+    rate = mix(rate, change, easing(dt, 0.05f));
+    const float hertz = 3.2f / settings.smoothness + std::fabs(rate) * 1.4f;
+    axis = mix(axis, target, 1 - std::exp(-2 * pi * hertz * dt));
+    if (target == 0 && std::fabs(axis) < 0.004f) axis = 0;
+  };
+  follow(axes.x, speed.x, wanted.x);
+  follow(axes.y, speed.y, wanted.y);
 }
 
 float TiltControl::shaped(float angle) const {
-  const float share = std::fabs(angle) * settings.sensitivity / fullTilt;
+  const float share = std::fabs(angle) * settings.sensitivity / toRadians(settings.profile.fullDegrees);
   if (share <= settings.deadZone) return 0;
   // Starts from zero at the edge of the dead zone, and gently, for fine corrections.
-  const float past = std::min(1.0f, (share - settings.deadZone) / (1 - settings.deadZone));
-  return std::copysign(past * (0.6f + 0.4f * past), angle);
+  const float past = std::min(1.0f, (share - settings.deadZone) / (1 - settings.deadZone)), fineness = settings.profile.fineness;
+  return std::copysign(past * (1 - fineness + fineness * past), angle);
 }
 
 }  // namespace cyborg

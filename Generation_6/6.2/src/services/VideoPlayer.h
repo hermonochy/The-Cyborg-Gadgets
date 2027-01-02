@@ -5,8 +5,8 @@
 #include <string>
 
 #include "../core/JobRunner.h"
-#include "../media/AviReader.h"
 #include "../media/BlockScaler.h"
+#include "../media/Movie.h"
 #include "../media/StreamSource.h"
 #include "AudioService.h"
 #include "FileService.h"
@@ -33,8 +33,9 @@ struct VideoView {
 
 enum class VideoState : uint8_t { Closed, Opening, Playing, Paused, Ended, Failed };
 
-// Plays Motion JPEG AVI files. One task reads the file and feeds sound to the mixer; another decodes pictures and
-// shows each when the sound reaches it. Pictures that are already late are skipped, so the two never drift apart.
+// Plays every video that openMovie() can read. One task reads the file and feeds sound to the mixer; another decodes
+// pictures and shows each when the sound reaches it. Pictures that are late are not drawn, and when decoding falls far
+// behind it goes on from the next picture that stands on its own, so the two never drift apart.
 class VideoPlayer {
  public:
   VideoPlayer(MainLoop& mainLoop, EventBus& eventBus, JobRunner& jobRunner, FileService& fileService, AudioService& audioService)
@@ -53,7 +54,7 @@ class VideoPlayer {
   VideoState state() const { return current; }
   uint32_t positionMs() const;
   uint32_t durationMs() const;
-  AviInfo info() const;
+  MovieInfo info() const;
   VideoStatistics statistics() const;
   const std::string& problem() const { return lastProblem; }
 
@@ -63,7 +64,7 @@ class VideoPlayer {
  private:
   struct Session;
 
-  void start(const std::shared_ptr<Session>& opened);
+  bool start(const std::shared_ptr<Session>& opened);
   void startClock();
   void handleEnd(uint32_t sessionId);
   static bool prepare(FileService& files, Session& session);

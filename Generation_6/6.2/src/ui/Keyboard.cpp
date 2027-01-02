@@ -148,6 +148,11 @@ lv_obj_t* keypad(lv_obj_t* parent, const std::vector<const char*>& keys, const K
     if (lv_draw_fill_dsc_t* fill = lv_draw_task_get_fill_dsc(task)) fill->color = isAccent ? Theme::instance().accent() : color(colors::surface);
     if (lv_draw_label_dsc_t* text = lv_draw_task_get_label_dsc(task)) text->color = isAccent ? lv_color_black() : color(colors::muted);
   });
+  // LVGL still looks at the map while it deletes a pad that is being touched, when the one above is gone already.
+  on(matrix, LV_EVENT_DELETE, [matrix, shared](lv_event_t*) {
+    static const char* const none[] = {" ", ""};
+    lv_buttonmatrix_set_map(matrix, none);
+  });
   on(matrix, LV_EVENT_VALUE_CHANGED, [matrix, shared, whenPressed = std::move(whenPressed)](lv_event_t*) {
     if (const char* key = lv_buttonmatrix_get_button_text(matrix, lv_buttonmatrix_get_selected_button(matrix))) whenPressed(key);
   });

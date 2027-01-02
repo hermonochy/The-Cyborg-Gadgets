@@ -17,6 +17,8 @@
 
 using cyborg::System;
 
+extern "C" __attribute__((weak)) size_t __sanitizer_get_current_allocated_bytes();
+
 namespace robot {
 
 namespace {
@@ -152,6 +154,17 @@ void turn(cyborg::ScreenOrientation orientation) {
 
 void tap(int x, int y) { hold(x, y, 60); }
 
+void tapTwice(int x, int y) {
+  for (int number = 0; number < 2; ++number) {
+    placeFinger(x, y);
+    host::state().touching = true;
+    run(60);
+    host::state().touching = false;
+    run(80);
+  }
+  run(300);
+}
+
 void hold(int x, int y, int milliseconds) {
   placeFinger(x, y);
   host::state().touching = true;
@@ -165,6 +178,18 @@ void drag(int fromX, int fromY, int toX, int toY, int milliseconds) {
   host::state().touching = true;
   for (int step = 0; step <= steps; ++step) {
     placeFinger(fromX + (toX - fromX) * step / steps, fromY + (toY - fromY) * step / steps);
+    run(20);
+  }
+  host::state().touching = false;
+  run(500);
+}
+
+void carry(int fromX, int fromY, int toX, int toY) {
+  host::state().touching = true;
+  placeFinger(fromX, fromY);
+  run(700);
+  for (int step = 0; step <= 20; ++step) {
+    placeFinger(fromX + (toX - fromX) * step / 20, fromY + (toY - fromY) * step / 20);
     run(20);
   }
   host::state().touching = false;
@@ -295,6 +320,8 @@ void screenshot(const std::string& name) {
   chunk(file, "IEND", {});
   std::fclose(file);
 }
+
+size_t otherMemory() { return __sanitizer_get_current_allocated_bytes ? __sanitizer_get_current_allocated_bytes() : 0; }
 
 size_t interfaceMemory() {
   lv_mem_monitor_t monitor;

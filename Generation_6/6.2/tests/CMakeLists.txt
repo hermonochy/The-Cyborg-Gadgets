@@ -27,21 +27,26 @@ if(SANITIZE)
 endif()
 
 file(GLOB_RECURSE vendor CONFIGURE_DEPENDS ${LIBRARIES}/lvgl/src/*.c ${LIBRARIES}/PNGdec/src/*.c ${HELIX}/real/*.c)
-add_library(vendor STATIC ${vendor} ${HELIX}/mp3dec.c ${HELIX}/mp3tabs.c ${LIBRARIES}/JPEGDEC/src/JPEGDEC.cpp ${LIBRARIES}/PNGdec/src/PNGdec.cpp)
+file(GLOB_RECURSE bundled CONFIGURE_DEPENDS ${ROOT}/src/vendor/*.c)
+add_library(vendor STATIC ${vendor} ${bundled} ${HELIX}/mp3dec.c ${HELIX}/mp3tabs.c ${LIBRARIES}/JPEGDEC/src/JPEGDEC.cpp ${LIBRARIES}/PNGdec/src/PNGdec.cpp)
 target_compile_options(vendor PRIVATE -w -fno-sanitize=undefined)
 file(GLOB helixSources ${HELIX}/*.c ${HELIX}/real/*.c)
 set_source_files_properties(${helixSources} PROPERTIES COMPILE_OPTIONS "-include;${ROOT}/tests/host/shim/helix_generic.h")
 
 file(GLOB_RECURSE system CONFIGURE_DEPENDS ${ROOT}/src/core/*.cpp ${ROOT}/src/services/*.cpp ${ROOT}/src/media/*.cpp ${ROOT}/src/maths/*.cpp
-     ${ROOT}/src/graphics/*.cpp ${ROOT}/src/games/*.cpp ${ROOT}/src/ui/*.cpp ${ROOT}/src/ui/fonts/*.c ${ROOT}/src/apps/*.cpp)
-add_library(cyborg OBJECT ${system} ${ROOT}/src/hardware/ButtonRecognizer.cpp ${ROOT}/src/hardware/SleepSlice.cpp ${ROOT}/src/hardware/PixelRotation.cpp host/hardware/HostHardware.cpp)
+     ${ROOT}/src/graphics/*.cpp ${ROOT}/src/web/*.cpp ${ROOT}/src/mail/*.cpp ${ROOT}/src/pdf/*.cpp ${ROOT}/src/scripting/*.cpp ${ROOT}/src/games/*.cpp ${ROOT}/src/ui/*.cpp ${ROOT}/src/ui/fonts/*.c ${ROOT}/src/apps/*.cpp)
+add_library(cyborg OBJECT ${system} ${ROOT}/src/hardware/ButtonRecognizer.cpp ${ROOT}/src/hardware/SleepSlice.cpp ${ROOT}/src/hardware/PixelRotation.cpp ${ROOT}/src/hardware/RadioAddress.cpp host/hardware/HostHardware.cpp)
 target_compile_options(cyborg PRIVATE -Wall -Wextra -Wno-maybe-uninitialized $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti;-fno-sanitize=vptr>)
+
+# Read by nearly every file.
+target_precompile_headers(cyborg PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/host/Common.h>)
 
 find_package(Threads REQUIRED)
 foreach(suite unit ui)
   file(GLOB sources CONFIGURE_DEPENDS ${suite}/*.cpp)
   add_executable(${suite} ${sources})
   target_compile_options(${suite} PRIVATE -fno-rtti -fno-sanitize=vptr)
+  target_precompile_headers(${suite} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/host/Common.h>)
   target_link_libraries(${suite} cyborg vendor Threads::Threads)
   target_link_options(${suite} PRIVATE -Wl,--wrap=gettimeofday,--wrap=settimeofday)
 endforeach()

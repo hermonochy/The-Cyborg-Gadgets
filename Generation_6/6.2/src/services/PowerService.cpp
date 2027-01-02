@@ -153,7 +153,7 @@ void PowerService::turnScreenOn() {
   parts.motion.armWake(false);
   parts.touch.setLowPower(false);
   applyBrightness(false);
-  parts.display.wake();
+  parts.display.wake(beforeScreenOn);
   if (std::exchange(radiosSuspended, false)) {
     parts.wifi.resume();
   }
@@ -166,6 +166,7 @@ void PowerService::turnScreenOff() {
   screenOn = false;
   dimmed = false;
   parts.display.sleep();
+  if (afterScreenOff) afterScreenOff();
   parts.touch.setLowPower(true);
   parts.motion.armWake(true);
   screenOffAtMs = uptimeMs();
@@ -226,9 +227,9 @@ const char* PowerService::sleepObstacle() const {
   return nullptr;
 }
 
-uint64_t PowerService::sleepTimerMs() const {
+uint64_t PowerService::sleepTimerMs(bool isDeepSleep) const {
   const int64_t now = parts.time.nowUtcMs();
-  const int64_t next = parts.scheduler.nextWake(now);
+  const int64_t next = parts.scheduler.nextWake(now, isDeepSleep);
   return next == noDeadline ? 0 : sleepcontrol::sleepSliceMs(next - now);
 }
 
@@ -238,7 +239,7 @@ void PowerService::sleepLightly() {
   sources.touch = settings.touchToWake;
   sources.motion = parts.motion.isWakeArmed();
   // Waking now and then keeps the battery reading and low-battery warnings current.
-  const uint64_t next = sleepTimerMs();
+  const uint64_t next = sleepTimerMs(false);
   sources.timerMs = next == 0 ? longestNapMs : std::min<uint64_t>(next, longestNapMs);
   const WakeCause cause = sleepcontrol::lightSleep(sources);
   parts.time.readHardwareClock();
@@ -272,7 +273,7 @@ void PowerService::handleWake(WakeCause cause) {
 void PowerService::prepareToStop() {
   for (const auto& action : shutdownActions) action();
   parts.settings.saveNow();
-  parts.wifi.suspend();
+  parts.wifi.shutDown();
   parts.bluetooth.suspend();
   const uint32_t startedAt = uptimeMs();
   while ((parts.fileJobs.isWorking() || parts.workJobs.isWorking() || parts.radioJobs.isWorking()) && uptimeMs() - startedAt < jobWaitMs) sleepMs(10);
@@ -288,9 +289,9 @@ bool PowerService::enterDeepSleep() {
   WakeSources sources;
   sources.motion = parts.settings.get().motionWake == MotionWake::AnyMotion && parts.motion.isAvailable();
   parts.motion.prepareForSleep(sources.motion);
-  sources.timerMs = sleepTimerMs();
+  sources.timerMs = sleepTimerMs(true);
 
-  const int64_t next = parts.scheduler.nextWake(parts.time.nowUtcMs());
+  const int64_t next = parts.scheduler.nextWake(parts.time.nowUtcMs(), true);
   sleepcontrol::retained() = {sleepcontrol::retainedMagic, next, parts.alarms.handledUntil(), sources.motion};
   if (sleepcontrol::deepSleep(sources)) return true;
 

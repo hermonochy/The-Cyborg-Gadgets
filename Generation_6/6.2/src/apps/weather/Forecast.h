@@ -63,7 +63,8 @@ struct Forecast {
   CivilTime localAt(int64_t utcSeconds) const;
 };
 
-std::string forecastUrl(const WeatherPlace& place);
+// Without isPrecise it names a point within about a kilometre, which is finer than the forecast.
+std::string forecastUrl(const WeatherPlace& place, bool isPrecise);
 std::string placeSearchUrl(const std::string& text);
 Forecast parseForecast(JsonObjectConst answer);
 std::vector<WeatherPlace> parsePlaces(JsonObjectConst answer);

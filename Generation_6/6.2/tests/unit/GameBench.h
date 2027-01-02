@@ -31,7 +31,7 @@ struct GameBench {
 
   GameSession::Setup setup(const GameInfo& info, uint32_t seed) {
     (void)info;
-    return {[this](const char* key) { return options.count(key) ? options[key] : 0; }, [this](const char*) { return ownContent; }, seed};
+    return {[this](const char* key) { return options.count(key) ? options[key] : 0; }, [this](const char*, AssetPlace place) { return place == AssetPlace::Card ? ownContent : std::string(); }, seed};
   }
 
   Game& game() { return session.running(); }
@@ -98,7 +98,7 @@ struct GameBench {
       if (player.chance(0.02f)) leanGoal = {player.between(-0.6f, 0.6f), player.between(-0.6f, 0.6f)};
       lean = mix(lean, leanGoal, 0.05f);
       const Vector3 up = {std::sin(0.8f + lean.y) * std::cos(lean.x), -std::sin(lean.x), -std::cos(0.8f + lean.y) * std::cos(lean.x)};
-      session.services().tilt.feed(up, {}, session.stepSeconds());
+      session.services().tilt.follow({{up.x, up.y, up.z}, true, true, true}, session.stepSeconds());
       session.step();
     }
   }

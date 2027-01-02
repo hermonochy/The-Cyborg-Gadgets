@@ -1,7 +1,5 @@
 #include "JsonStore.h"
 
-#include <unistd.h>
-
 #include <memory>
 
 #include "../core/Log.h"
@@ -45,17 +43,17 @@ void JsonStore::saveNow(const char* name, const JsonDocument& document) {
   files.replaceContent(pathOf(name), text.data(), text.size());
 }
 
-bool JsonStore::contains(const char* name) const { return access(pathOf(name).c_str(), F_OK) == 0; }
+bool JsonStore::contains(const char* name) const { return files.exists(pathOf(name)); }
 
 void JsonStore::erase(const char* name) {
-  jobs.submit([path = pathOf(name)] { unlink(path.c_str()); });
+  jobs.submit([this, path = pathOf(name)] { files.remove(path); });
 }
 
 void JsonStore::eraseAll() {
   DirectoryListing listing;
   const std::string folder = std::string(InternalFlash::mountPoint) + systemFolder;
   if (files.list(folder, listing) != FileError::None) return;
-  for (size_t index = 0; index < listing.size(); ++index) unlink(paths::join(folder, listing.nameOf(index)).c_str());
+  for (size_t index = 0; index < listing.size(); ++index) files.remove(paths::join(folder, listing.nameOf(index)));
 }
 
 }  // namespace cyborg

@@ -119,9 +119,11 @@ class SnakeGame : public Game {
         }
         break;
       default: {
-        const Vec2 lean = {tilt().steer(), -tilt().pull()};
-        if (std::max(std::fabs(lean.x), std::fabs(lean.y)) < 0.3f) break;
-        turnTo(std::fabs(lean.x) > std::fabs(lean.y) ? Cell{lean.x > 0 ? 1 : -1, 0} : Cell{0, lean.y > 0 ? 1 : -1});
+        const Vec2 lean = tilt().lean();
+        // Only a clear direction counts: halfway between two, the snake keeps its way.
+        const float across = std::fabs(lean.x), along = std::fabs(lean.y);
+        if (std::max(across, along) < 0.3f || std::min(across, along) > 0.75f * std::max(across, along)) break;
+        turnTo(across > along ? Cell{lean.x > 0 ? 1 : -1, 0} : Cell{0, lean.y > 0 ? 1 : -1});
         break;
       }
     }
@@ -190,7 +192,7 @@ const GameRegistration registration({"snake", "Snake", icons::worm, GameCategory
                                      {{"control", "Steering", {"Swipe", "Tap left or right", "Tilt"}},
                                       {"speed", "Speed", {"Slow", "Normal", "Fast"}, 1},
                                       {"arena", "Arena", {"Open edges", "Walls", "Blocks", "Corridors"}}},
-                                     [] { return std::make_unique<SnakeGame>(); }});
+                                     [] { return std::make_unique<SnakeGame>(); }, nullptr, {20, 0}});
 
 }  // namespace
 

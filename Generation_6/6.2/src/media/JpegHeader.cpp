@@ -21,6 +21,8 @@ struct ExifReader {
   }
 };
 
+}  // namespace
+
 int degreesFromExif(const uint8_t* tiff, size_t length) {
   if (length < 14) return 0;
   const ExifReader exif{tiff, length, tiff[0] == 'I'};
@@ -33,8 +35,6 @@ int degreesFromExif(const uint8_t* tiff, size_t length) {
   }
   return 0;
 }
-
-}  // namespace
 
 JpegHeader readJpegHeader(const uint8_t* data, size_t length) {
   JpegHeader header;

@@ -58,6 +58,8 @@ const char* iconOf(FileKind kind) {
       return icons::music;
     case FileKind::Video:
       return icons::movie;
+    case FileKind::Document:
+      return icons::filePdf;
     case FileKind::Other:
       break;
   }

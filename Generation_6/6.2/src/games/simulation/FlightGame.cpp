@@ -493,7 +493,7 @@ const GameRegistration registration({"flight", "Open Skies", icons::plane, GameC
                                       {"control", "Control", {"Tilt", "Touch"}},
                                       {"help", "Trim help", {"On", "Off"}},
                                       {"land", "Landscape", {"Green isles", "High country", "New each time"}}},
-                                     [] { return std::make_unique<FlightGame>(); }, "mission"});
+                                     [] { return std::make_unique<FlightGame>(); }, "mission", {28, 0}});
 
 }  // namespace
 

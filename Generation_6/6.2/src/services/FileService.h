@@ -37,6 +37,7 @@ class OpenFile {
   std::string path;
   int descriptor = -1;
   uint32_t length = 0;
+  bool usesFlash = false;
 };
 
 struct StorageVolume {
@@ -70,7 +71,7 @@ struct FileProgress {
   std::atomic<bool> cancelled{false};
 };
 
-// The only route to the filesystems. Calls block, so run anything longer than a quick check on the file
+// The only route to the filesystems, open to every task wherever its stack is. Calls block, so run anything longer than a quick check on the file
 // JobRunner. Structural changes all run there, which keeps them in order.
 class FileService {
  public:
@@ -104,6 +105,8 @@ class FileService {
   bool isCardAvailable() const { return cardAvailable; }
   VolumeSpace spaceOf(const std::string& path) const;
   std::string defaultFolder() const;  // The card when present, otherwise internal storage.
+  static std::string internalFolder();
+  static std::string systemFolder();  // For the system's own data, which the user does not see.
 
   FileError list(const std::string& folder, DirectoryListing& result, const CancelFlag* cancelled = nullptr) const;
   FileError info(const std::string& path, FileInfo& result) const;
@@ -113,6 +116,7 @@ class FileService {
                    const CancelFlag* cancelled = nullptr) const;
 
   FileError createFolder(const std::string& folder, const std::string& name);
+  bool createFolders(const std::string& path);  // With all that lead to it. True when it exists afterwards.
   FileError createFile(const std::string& folder, const std::string& name);
   FileError rename(const std::string& path, const std::string& newName);
   FileError perform(FileAction action, const std::vector<std::string>& sources, const std::string& destination, FileProgress& progress,
@@ -121,6 +125,7 @@ class FileService {
 
   OpenFile open(const std::string& path, bool forWriting = false);
   FileError read(const std::string& path, LargeVector<char>& content, size_t limit);
+  FileError remove(const std::string& path);  // One file, whatever it is; perform() is for what the user deletes.
   // Writes a temporary file and swaps it in, so a power cut leaves either the old or the new content.
   FileError replaceContent(const std::string& path, const char* data, size_t length);
   FileError replaceContent(const std::string& path, const std::function<bool(OpenFile&)>& write);

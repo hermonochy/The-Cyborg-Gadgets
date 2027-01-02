@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "../../AppKit.h"
+#include "../../ui/Clipboard.h"
 #include "../files/SaveAsPage.h"
 #include "NotepadPages.h"
 
@@ -12,28 +13,24 @@ namespace {
 constexpr size_t recentFiles = 8;
 const lv_font_t* const textFonts[] = {fonts::monoSmall, fonts::mono, fonts::monoLarge};
 
-// Shared by all notes, and kept after the notepad closes.
-std::string& textClipboard() {
-  static std::string text;
-  return text;
-}
-
 }  // namespace
 
 std::string EditorPage::title() const { return path.empty() ? "New note" : paths::name(path); }
 
 void EditorPage::build() {
+  lv_obj_t* play = isScript() ? addAction(icons::play, [this] { run(); }) : nullptr;
   readingActions = {addAction(icons::search, [this] { askForSearch(); }), addAction(icons::more, [this] { showMenu(); })};
+  if (play) readingActions.push_back(play);
   typingActions = {addAction(icons::undo, [this] { editor->undo(); }), addAction(icons::redo, [this] { editor->redo(); }),
                    addAction(icons::paste, [this] { showEditMenu(); }), addAction(icons::check, [this] { setTyping(false); })};
   selectionActions = {addAction(icons::cut,
                                 [this] {
-                                  textClipboard() = editor->selectedText();
+                                  ui::clipboard() = editor->selectedText();
                                   editor->insert("");
                                 }),
                       addAction(icons::copy,
                                 [this] {
-                                  textClipboard() = editor->selectedText();
+                                  ui::clipboard() = editor->selectedText();
                                   editor->clearSelection();
                                   system().shell.toast("Copied");
                                 }),
@@ -114,6 +111,14 @@ void EditorPage::showLoaded(FileError error, const LargeVector<char>& loaded) {
   editor->setReadOnly(isReadOnly);
   editor->documentReplaced();
   editor->setCursor(0);
+  if (wantedLine > 1) {
+    size_t start = 0;
+    for (int line = 1; line < wantedLine && start != TextDocument::npos; ++line) {
+      start = document.find("\n", start);
+      if (start != TextDocument::npos) ++start;
+    }
+    if (start != TextDocument::npos) editor->select(start, std::min(document.find("\n", start), document.size()));
+  }
   if (isPartial) {
     const uint32_t end = std::min<uint32_t>(fileSize, partOffset + editableBytes);
     system().shell.toast("Read-only: " + formatBytes(partOffset) + " to " + formatBytes(end) + " of " + formatBytes(fileSize));
@@ -160,7 +165,7 @@ void EditorPage::setTyping(bool typing) {
         case ui::Key::Type::Backspace:
           return editor->backspace();
         case ui::Key::Type::Enter:
-          return editor->insert(lineBreak);
+          return editor->insert(lineBreak + nextIndent());
         case ui::Key::Type::Left:
           return editor->moveCursor(-1);
         case ui::Key::Type::Right:
@@ -203,9 +208,42 @@ void EditorPage::showMenu() {
   ui::dialogs::choose(title(), std::move(choices));
 }
 
+// Python depends on how far lines are indented, so a new line starts below the last one.
+std::string EditorPage::nextIndent() const {
+  if (!isScript()) return "";
+  size_t start = editor->selectionStart();
+  bool isBlock = false, isKnown = false;
+  while (start > 0) {
+    const size_t before = document.previous(start);
+    const uint32_t character = document.characterAt(before);
+    if (character == '\n') break;
+    if (!isKnown && character != ' ') {
+      isBlock = character == ':';
+      isKnown = true;
+    }
+    start = before;
+  }
+  std::string indent;
+  while (start < editor->selectionStart() && document.characterAt(start) == ' ') {
+    indent += ' ';
+    start = document.next(start);
+  }
+  return isBlock ? indent + "    " : indent;
+}
+
+void EditorPage::run() {
+  const auto open = [this] {
+    LaunchArguments arguments;
+    arguments.path = path;
+    arguments.text = "run";
+    system().apps.openOnTop("scripts", arguments);
+  };
+  hasUnsavedText() ? save(open) : open();
+}
+
 void EditorPage::showEditMenu() {
   std::vector<ui::dialogs::Choice> choices;
-  if (!textClipboard().empty()) choices.push_back({icons::paste, "Paste", [this] { editor->insert(textClipboard()); }});
+  if (!ui::clipboard().empty()) choices.push_back({icons::paste, "Paste", [this] { editor->insert(ui::clipboard()); }});
   choices.push_back({icons::selectAll, "Select all", [this] { editor->selectAll(); }});
   choices.push_back({icons::search, "Find", [this] { askForSearch(); }});
   choices.push_back({icons::save, "Save", [this] { save(); }});

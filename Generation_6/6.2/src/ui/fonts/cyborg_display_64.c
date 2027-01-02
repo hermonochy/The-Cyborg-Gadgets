@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 64 px
  * Bpp: 4
- * Opts: --bpp 4 --size 64 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_display_64 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_display_64.c --font /tmp/tmplesdkhhq/chakra-petch-latin-600-normal.ttf -r 0x20-0x7E,0xB0,0x2212 --lv-fallback cyborg_icons_32
+ * Opts: --bpp 4 --size 64 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_display_64 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_display_64.c --font /tmp/tmps7qgpvzr/chakra-petch-latin-600-normal.ttf -r 0x20-0x7E,0xB0,0x2212 --lv-fallback cyborg_icons_32
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

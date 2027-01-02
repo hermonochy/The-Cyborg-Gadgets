@@ -9,12 +9,7 @@
 using namespace cyborg;
 namespace fs = std::filesystem;
 
-// Present when the address sanitizer is on.
-extern "C" __attribute__((weak)) size_t __sanitizer_get_current_allocated_bytes();
-
 namespace {
-
-size_t allocatedBytes() { return __sanitizer_get_current_allocated_bytes ? __sanitizer_get_current_allocated_bytes() : 0; }
 
 void copyFixtures(const char* folder, std::initializer_list<const char*> names) {
   robot::start();
@@ -153,10 +148,10 @@ TEST(applicationsLeaveNothingBehind) {
   };
   visitAll();
   visitAll();
-  const size_t before = robot::interfaceMemory(), heapBefore = allocatedBytes();
+  const size_t before = robot::interfaceMemory(), heapBefore = robot::otherMemory();
   const uint32_t objects = lv_obj_get_child_count_by_type(lv_layer_top(), &lv_obj_class);
   for (int round = 0; round < 5; ++round) visitAll();
-  const size_t after = robot::interfaceMemory(), heapAfter = allocatedBytes();
+  const size_t after = robot::interfaceMemory(), heapAfter = robot::otherMemory();
   printf("  after five more rounds: interface memory %zu bytes, was %zu; other memory %zu KB, was %zu\n", after, before, heapAfter / 1024, heapBefore / 1024);
   CHECK(after <= before + 512);
   CHECK(heapAfter <= heapBefore + 16 * 1024);

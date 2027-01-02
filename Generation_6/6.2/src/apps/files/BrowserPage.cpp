@@ -255,6 +255,17 @@ void BrowserPage::showContextMenu(size_t index) {
                                        system().apps.openOnTop(editor, arguments);
                                      }});
   }
+  if (!isFolder && system().mail.hasAccount()) {
+    choices.push_back({icons::send, "Send by mail", [this, path] { system().apps.openOnTop("mail", {"", "attach:" + path}); }});
+  }
+  if (!isFolder && paths::extension(name) == "py") {
+    choices.insert(choices.begin(), {icons::play, "Run", [this, path] {
+                                       LaunchArguments arguments;
+                                       arguments.path = path;
+                                       arguments.text = "run";
+                                       system().apps.openOnTop("scripts", arguments);
+                                     }});
+  }
   if (!isFolder && kindOfFile(name) != FileKind::Text) {
     choices.push_back({icons::fileText, "Open as text", [this, path] {
                          LaunchArguments arguments;

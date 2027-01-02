@@ -14,6 +14,7 @@ class MetronomePage : public Page {
   std::string title() const override { return "Metronome"; }
 
   void build() override {
+    addAction(icons::tuner, [this] { system().apps.openOnTop("tuner"); });
     lv_obj_t* column = ui::column(content(), 12);
     lv_obj_set_style_pad_hor(column, layout::margin, 0);
     lv_obj_set_flex_align(column, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);

@@ -1,13 +1,31 @@
 #include "WifiRadio.h"
 
 #include <WiFi.h>
+#include <esp_mac.h>
+#include <esp_netif.h>
+#include <esp_wifi.h>
 
 #include <algorithm>
+#include <cstring>
 #include <utility>
+
+#include "../core/Log.h"
+#include "../core/Rtos.h"
 
 namespace cyborg {
 
 namespace {
+
+constexpr uint32_t driverWaitMs = 500;
+constexpr uint32_t listenMs = 130;  // On each channel. Access points announce themselves every 102 ms.
+
+template <typename Condition>
+bool waitFor(Condition condition) {
+  for (const uint32_t startedAtMs = uptimeMs(); !condition(); sleepMs(5)) {
+    if (uptimeMs() - startedAtMs > driverWaitMs) return false;
+  }
+  return true;
+}
 
 WifiSecurity toSecurity(wifi_auth_mode_t mode) {
   switch (mode) {
@@ -88,13 +106,41 @@ void WifiRadio::begin(Handler whenChanged) {
   });
 }
 
-bool WifiRadio::on(const std::string& hostName, bool savePower, bool gentle) {
-  WiFi.setHostname(hostName.c_str());
+bool WifiRadio::on(const WifiRadioOptions& wanted) {
+  options = wanted;
+  if (!options.hostName.empty()) WiFi.setHostname(options.hostName.c_str());
   if (!WiFi.mode(WIFI_STA)) return false;
+  // Without a name of its own the library would send one made from the factory address.
+  if (options.hostName.empty()) esp_netif_set_hostname(WiFi.STA.netif(), "");
   WiFi.setAutoReconnect(false);  // WifiService decides when and where to reconnect.
-  WiFi.setTxPower(gentle ? WIFI_POWER_8_5dBm : WIFI_POWER_15dBm);  // Full power adds current peaks but little range on a wrist.
-  WiFi.setSleep(savePower ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
-  return true;
+  applyPower();
+  return takeAddress(options.address);
+}
+
+void WifiRadio::applyPower() const {
+  WiFi.setTxPower(options.isGentle ? WIFI_POWER_8_5dBm : WIFI_POWER_15dBm);  // Full power adds current peaks but little range on a wrist.
+  WiFi.setSleep(options.savesPower ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
+}
+
+bool WifiRadio::takeAddress(const RadioAddress& address) {
+  uint8_t wanted[6], current[6] = {};
+  std::memcpy(wanted, address.bytes.data(), sizeof(wanted));
+  if (address.isFactory() && esp_read_mac(wanted, ESP_MAC_WIFI_STA) != ESP_OK) return false;
+  const auto isInUse = [&] { return esp_wifi_get_mac(WIFI_IF_STA, current) == ESP_OK && std::memcmp(wanted, current, sizeof(wanted)) == 0; };
+  if (isInUse()) return true;
+  if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
+    esp_wifi_scan_stop();
+    waitFor([] { return WiFi.scanComplete() != WIFI_SCAN_RUNNING; });
+  }
+  // The driver takes a new address only while the interface is stopped. Each step is reported by an event that others wait for.
+  if (esp_wifi_stop() != ESP_OK) return false;
+  waitFor([] { return !WiFi.STA.started(); });
+  const esp_err_t taken = esp_wifi_set_mac(WIFI_IF_STA, wanted);
+  if (esp_wifi_start() != ESP_OK) return false;
+  waitFor([] { return WiFi.STA.started(); });
+  applyPower();
+  if (taken != ESP_OK) logWarning("wifi", "the driver refused the address: %s", esp_err_to_name(taken));
+  return isInUse();
 }
 
 void WifiRadio::off() {
@@ -103,14 +149,15 @@ void WifiRadio::off() {
   WiFi.mode(WIFI_OFF);
 }
 
-bool WifiRadio::startScan() { return WiFi.scanNetworks(true, false) != WIFI_SCAN_FAILED; }
+bool WifiRadio::startScan(bool isQuiet) { return WiFi.scanNetworks(true, false, isQuiet, isQuiet ? listenMs : 300) != WIFI_SCAN_FAILED; }
 
 std::vector<WifiNetwork> WifiRadio::takeScanResults() {
   std::vector<WifiNetwork> networks;
   const int16_t count = WiFi.scanComplete();
   for (int16_t index = 0; index < count; ++index) {
     WifiNetwork network{WiFi.SSID(index).c_str(), static_cast<int8_t>(WiFi.RSSI(index)), toSecurity(WiFi.encryptionType(index)),
-                        static_cast<uint8_t>(WiFi.channel(index))};
+                        static_cast<uint8_t>(WiFi.channel(index)), {}};
+    if (const uint8_t* station = WiFi.BSSID(index)) std::copy_n(station, network.station.size(), network.station.begin());
     if (network.name.empty()) continue;
     const auto same = std::find_if(networks.begin(), networks.end(), [&network](const WifiNetwork& item) { return item.name == network.name; });
     if (same == networks.end()) {
@@ -124,10 +171,11 @@ std::vector<WifiNetwork> WifiRadio::takeScanResults() {
   return networks;
 }
 
-void WifiRadio::connect(const std::string& name, const std::string& password) {
+void WifiRadio::connect(const std::string& name, const std::string& password, const RadioAddress& address, const WifiNetwork* seen) {
   WiFi.scanDelete();  // Joining fails while a scan is running.
   WiFi.disconnect(false, false, 200);
-  WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
+  if (!takeAddress(address)) return handler(WifiRadioEvent::AddressRefused);
+  WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str(), seen ? seen->channel : 0, seen ? seen->station.data() : nullptr);
 }
 
 void WifiRadio::disconnect() { WiFi.disconnect(); }

@@ -31,6 +31,8 @@ struct DrivingControl {
   Vec2 base;
 };
 
+inline constexpr TiltProfile drivingTilt = {26, 0.3f};
+
 inline GameOption drivingOption() { return {"control", "Steering", {"Drag", "Tilt"}}; }
 
 }  // namespace cyborg

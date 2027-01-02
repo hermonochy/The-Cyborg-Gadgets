@@ -13,7 +13,7 @@ namespace cyborg {
 
 namespace {
 
-constexpr TaskConfig writerTask{"recorder", 6144, 4, Core::System};
+constexpr TaskConfig writerTask{"recorder", 8192, 4, Core::System, true};
 constexpr size_t bufferSamples = 262144;  // Three seconds in the largest format.
 constexpr size_t blockSamples = 4096;
 constexpr size_t captureFrames = 256;

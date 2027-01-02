@@ -9,6 +9,8 @@
 extern "C" {
 #endif
 static inline void* heap_caps_malloc(size_t size, unsigned caps) { (void)caps; return malloc(size); }
+static inline void* heap_caps_calloc(size_t count, size_t size, unsigned caps) { (void)caps; return calloc(count, size); }
+static inline void* heap_caps_malloc_prefer(size_t size, size_t count, ...) { (void)count; return malloc(size); }
 static inline void* heap_caps_realloc(void* memory, size_t size, unsigned caps) { (void)caps; return realloc(memory, size); }
 static inline void heap_caps_free(void* memory) { free(memory); }
 static inline void* heap_caps_aligned_alloc(size_t alignment, size_t size, unsigned caps) {

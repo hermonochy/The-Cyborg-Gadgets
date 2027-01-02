@@ -34,6 +34,15 @@ void close(lv_obj_t* root) {
   lv_obj_delete_async(root);  // The call usually comes from a button inside the dialog.
 }
 
+// Leaves a dialog without an answer.
+void dismiss(lv_obj_t* root) {
+  std::vector<Layer>& open = layers();
+  const auto found = std::find_if(open.begin(), open.end(), [root](const Layer& layer) { return layer.root == root; });
+  if (found == open.end()) return;
+  const Action action = found->whenDismissed;
+  action ? action() : close(root);
+}
+
 lv_obj_t* openLayer(lv_opa_t opacity, Action whenDismissed = nullptr) {
   lv_obj_t* root = box(lv_layer_top());
   lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
@@ -79,7 +88,7 @@ lv_obj_t* openEditor(const std::string& title, Action whenConfirmed) {
     lv_obj_set_style_pad_hor(header, layout::isLandscape() ? 44 : 18, 0);
   });
   lv_obj_set_height(header, layout::headerHeight);
-  iconButton(header, icons::close, ButtonLook::Quiet, [root] { close(root); }, 58);
+  iconButton(header, icons::close, ButtonLook::Quiet, [root] { dismiss(root); }, 58);
   lv_obj_t* heading = label(header, title, fonts::body, colors::muted);
   grow(heading);
   lv_obj_set_style_text_align(heading, LV_TEXT_ALIGN_CENTER, 0);
@@ -130,6 +139,15 @@ void closeAll() {
     close(top.root);
     if (top.whenDismissed) top.whenDismissed();
   }
+}
+
+void onDismissal(Action action) {
+  if (layers().empty()) return;
+  Layer& top = layers().back();
+  top.whenDismissed = [root = top.root, action = std::move(action)] {
+    close(root);
+    action();
+  };
 }
 
 void message(const std::string& title, const std::string& text) {
@@ -192,7 +210,7 @@ void pick(const std::string& title, const std::vector<std::string>& options, int
   lv_obj_set_pos(header, 0, layout::statusBarHeight - 8);
   lv_obj_set_height(header, layout::headerHeight);
   lv_obj_set_style_pad_hor(header, layout::margin, 0);
-  iconButton(header, icons::close, ButtonLook::Quiet, [root] { close(root); }, 58);
+  iconButton(header, icons::close, ButtonLook::Quiet, [root] { dismiss(root); }, 58);
   grow(label(header, title, fonts::title));
   lv_obj_t* body = box(root);
   fit(body, [body] {

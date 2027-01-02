@@ -1,3 +1,6 @@
+#include <cmath>
+#include <cstring>
+
 #include "../../AppKit.h"
 #include "GamePages.h"
 
@@ -56,10 +59,10 @@ void GameOptionsPage::build() {
   list = ui::scrollColumn(content());
   for (const GameOption& option : info.options) addOption(icons::tune, option.key, option.name, {option.choices.begin(), option.choices.end()});
   if (info.usesTilt) {
-    addOption(icons::compass, "tilt", "Tilt sensitivity", {"Low", "Normal", "High"});
-    addOption(icons::target, "dead", "Dead zone", {"Small", "Normal", "Large"});
-    addOption(icons::swap, "invert", "Forward and back", {"Normal", "Reversed"});
-    ui::paragraph(list, "The way you hold the watch when a game starts or goes on counts as its neutral position.", fonts::caption);
+    ui::sectionLabel(list, "Tilt control");
+    for (const GameOption& option : tiltOptions()) addOption(icons::compass, option.key, option.name, {option.choices.begin(), option.choices.end()});
+    ui::listRow(list, icons::target, "Try the tilt control", "", [this] { app().show<TiltTrialPage>(records, info); });
+    ui::paragraph(list, "The way you hold the watch when a game starts is its neutral position. The pause menu can set it again.", fonts::caption);
   }
   ui::SliderOptions volume;
   volume.value = system().settings.get().gameVolume;
@@ -77,6 +80,67 @@ void GameOptionsPage::addOption(const char* icon, const std::string& key, const 
       ui::setDetail(row, choices[static_cast<size_t>(index)]);
     });
   });
+}
+
+// ---- Trying the tilt control ----
+
+TiltTrialPage::TiltTrialPage(GameRecords& gameRecords, const GameInfo& chosen) : records(gameRecords), info(chosen) {
+  lockOrientation(info.view.isWide ? OrientationLock::SteadyLandscape : OrientationLock::Portrait);
+}
+
+void TiltTrialPage::build() {
+  field = ui::box(content());
+  lv_obj_set_style_radius(field, 24, 0);
+  lv_obj_set_style_bg_color(field, color(colors::surface), 0);
+  lv_obj_set_style_bg_opa(field, LV_OPA_COVER, 0);
+  lv_obj_t* rings[2];
+  for (lv_obj_t*& ring : rings) {
+    ring = ui::box(field);
+    lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(ring, 2, 0);
+    lv_obj_set_style_border_color(ring, color(colors::outline), 0);
+    lv_obj_center(ring);
+  }
+  ball = ui::box(field);
+  lv_obj_set_size(ball, 36, 36);
+  lv_obj_set_style_radius(ball, LV_RADIUS_CIRCLE, 0);
+  lv_obj_add_style(ball, Theme::instance().accentFill(), 0);
+  lv_obj_center(ball);
+  note = ui::paragraph(content(), "", fonts::caption);
+  lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_CENTER, 0);
+  ui::fit(field, [this, outer = rings[0], inner = rings[1]] {
+    lv_obj_update_layout(content());
+    const int size = std::max<int>(100, std::min<int>(lv_obj_get_content_width(content()), lv_obj_get_content_height(content()) - 110));
+    lv_obj_set_size(field, size, size);
+    lv_obj_align(field, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_size(outer, size - 24, size - 24);
+    lv_obj_set_size(inner, size / 2 - 12, size / 2 - 12);
+    lv_obj_align(note, LV_ALIGN_TOP_MID, 0, size + 6);
+  });
+  lv_obj_t* again = ui::button(content(), "Set neutral position", ui::ButtonLook::Quiet, [this] { tilt.calibrate(); });
+  lv_obj_align(again, LV_ALIGN_BOTTOM_MID, 0, 0);
+  every(20, [this] { tick(); });
+}
+
+void TiltTrialPage::onShow() {
+  tilt.begin(system().motion, system().orientation.current(), records.tiltSettings(info));
+  awake = system().power.keepAwake(AwakeLock::Screen);
+  tickedAtUs = uptimeUs();
+}
+
+void TiltTrialPage::onHide() {
+  tilt.stop();
+  awake.release();
+}
+
+void TiltTrialPage::tick() {
+  const int64_t now = uptimeUs();
+  tilt.update(std::min(0.1f, static_cast<float>(now - tickedAtUs) / 1e6f));
+  tickedAtUs = now;
+  const float reach = static_cast<float>(lv_obj_get_width(field) - 48) / 2;
+  lv_obj_align(ball, LV_ALIGN_CENTER, static_cast<int>(std::lround(tilt.lean().x * reach)), static_cast<int>(std::lround(tilt.lean().y * reach)));
+  const char* text = !tilt.isActive() ? "The motion sensor does not answer" : tilt.isCalibrating() ? "Hold the watch the way you like to play" : "The ball shows what the game gets";
+  if (std::strcmp(lv_label_get_text(note), text) != 0) lv_label_set_text(note, text);
 }
 
 void GameControlsPage::build() {

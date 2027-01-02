@@ -15,5 +15,6 @@ struct JpegHeader {
 };
 
 JpegHeader readJpegHeader(const uint8_t* data, size_t length);
+int degreesFromExif(const uint8_t* tiff, size_t length);
 
 }  // namespace cyborg

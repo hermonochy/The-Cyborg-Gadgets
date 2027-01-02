@@ -122,6 +122,9 @@ struct FileType {
   FileKind kind;
 };
 
+// One entry per extension of a list that ends with nullptr, such as supportedAudioExtensions.
+std::vector<FileType> fileTypes(const char* const* extensions, FileKind kind);
+
 struct AppDescriptor {
   const char* id;
   const char* name;
@@ -130,6 +133,7 @@ struct AppDescriptor {
   std::function<std::unique_ptr<App>()> create;
   std::vector<FileType> fileTypes = {};          // Files it opens; the path arrives in LaunchArguments.
   std::vector<const char*> editedTypes = {};     // Files it can change although another application shows them.
+  std::function<void(System&)> eraseTraces = {}; // Forgets what was looked at. Runs while the application is closed.
 };
 
 // A namespace-scope constant of this type in the application's own source file is all the registration there is:

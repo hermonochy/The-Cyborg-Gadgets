@@ -36,6 +36,7 @@ struct Bench {
   FileService files{events, card, flash};
   JsonStore store{files, jobs};
   TimeService time{loop, events, scheduler, settings, clock};
+  RadioIdentity identity{settings, time};
   AudioService audio{events, settings, codec};
   NotificationService notifications{events, scheduler, settings, time, audio, vibrator};
   std::vector<Event> seen;
@@ -47,6 +48,8 @@ struct Bench {
     host::state().clockOffsetUs = 0;
     host::state().cardInserted = true;
     host::state().fastAudio = true;
+    host::state().wifiJoins.clear();
+    host::state().wifiRefusesAddress = false;
     watcher = events.subscribe([this](const Event& event) { seen.push_back(event); });
     settings.begin();
     jobs.begin();

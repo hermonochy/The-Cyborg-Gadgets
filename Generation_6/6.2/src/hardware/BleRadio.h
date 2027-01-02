@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "RadioAddress.h"
+
 namespace cyborg {
 
 struct BleDevice {
@@ -36,8 +38,12 @@ class BleRadio {
   ~BleRadio();
 
   void begin(Handlers eventHandlers);
-  bool on(const std::string& deviceName);
+  bool on();
   void off();
+  // Whether others can find this watch, by the given name. It says nothing on its own while they cannot.
+  void setVisible(bool isVisible, const std::string& deviceName);
+  // Signs from now on with this address. Not possible while linked.
+  bool useAddress(const RadioAddress& address);
   bool startScan(uint32_t seconds);
   void stopScan();
   bool connect(const std::string& address, uint8_t addressType);

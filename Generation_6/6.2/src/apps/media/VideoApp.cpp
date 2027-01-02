@@ -10,7 +10,6 @@ namespace {
 
 constexpr uint32_t controlsMs = 3500;
 constexpr uint32_t skipMs = 10000;
-constexpr const char* videoExtensions[] = {"avi", nullptr};
 
 class VideoPage : public Page {
  public:
@@ -102,6 +101,7 @@ class VideoPage : public Page {
   VideoView view() const { return {layout::width, layout::height, fit}; }
 
   void open() {
+    hasMentionedSound = false;
     if (status) lv_obj_delete(status);
     status = ui::busySpinner(content());
     lv_obj_center(status);
@@ -160,13 +160,12 @@ class VideoPage : public Page {
   }
 
   void showDetails() {
-    const AviInfo info = player().info();
+    const MovieInfo info = player().info();
     const VideoStatistics played = player().statistics();
-    char text[200];
-    snprintf(text, sizeof(text), "%d × %d, shown as %.2f to 1\n%.1f pictures per second\n%s\nShown %u, skipped %u\n%u ms to decode one", info.width, info.height,
-             info.height > 0 ? info.displayWidth() / info.displayHeight() : 0.0,
-             info.microsecondsPerFrame > 0 ? 1e6 / info.microsecondsPerFrame : 0.0, info.hasAudio ? "With sound" : "No sound", static_cast<unsigned>(played.shown),
-             static_cast<unsigned>(played.dropped), static_cast<unsigned>(played.averageDecodeMs));
+    char text[260];
+    snprintf(text, sizeof(text), "%s, %s, %s\n%d × %d, shown as %.2f to 1\n%.1f pictures per second\nShown %u, skipped %u\n%u ms to decode one", info.container,
+             nameOf(info.video), nameOf(info.audio.coding), info.width, info.height, info.height > 0 ? info.displayWidth() / info.displayHeight() : 0.0,
+             info.framesPerSecond, static_cast<unsigned>(played.shown), static_cast<unsigned>(played.dropped), static_cast<unsigned>(played.averageDecodeMs));
     ui::dialogs::message(title(), text);
   }
 
@@ -197,12 +196,18 @@ class VideoPage : public Page {
       lv_obj_delete(status);
       status = nullptr;
     }
+    if (isPlaying && !hasMentionedSound) {
+      hasMentionedSound = true;
+      const std::string problem = player().info().soundProblem;
+      if (!problem.empty()) system().shell.toast("Plays without sound. " + problem);
+    }
     if (state == VideoState::Failed) {
       lv_obj_add_flag(picture, LV_OBJ_FLAG_HIDDEN);
       status = ui::emptyState(content(), icons::movie, "Cannot play this video", player().problem());
       lv_obj_center(status);
-      lv_obj_move_to_index(status, 0);
+      lv_obj_move_to_index(status, 1);  // Above the black background, below the controls.
     }
+    lv_obj_set_flag(lv_obj_get_parent(seekBar), LV_OBJ_FLAG_HIDDEN, state == VideoState::Failed);
     if (!isPlaying) setControlsVisible(true);
     ui::setButtonText(toggle, "", isPlaying ? icons::pause : state == VideoState::Ended ? icons::restart : icons::play);
     ui::setButtonText(mute, "", system().audio.isMediaMuted() ? icons::volumeOff : icons::volume);
@@ -211,6 +216,7 @@ class VideoPage : public Page {
 
   std::string path;
   bool isLandscapeForced = false;
+  bool hasMentionedSound = false;
   PictureFit fit = PictureFit::Fit;
   uint32_t shownAtMs = 0;
   lv_image_dsc_t source{};
@@ -226,11 +232,11 @@ class VideoApp : public App {
       show<VideoPage>(arguments.path);
       return;
     }
-    show<LibraryPage>("Videos", FileKind::Video, videoExtensions, [this](const std::string& path) { show<VideoPage>(path); });
+    show<LibraryPage>("Videos", FileKind::Video, supportedVideoExtensions, [this](const std::string& path) { show<VideoPage>(path); });
   }
 };
 
-const AppRegistration registration({"video", "Videos", icons::movie, 140, [] { return std::make_unique<VideoApp>(); }, {{"avi", FileKind::Video}}});
+const AppRegistration registration({"video", "Videos", icons::movie, 140, [] { return std::make_unique<VideoApp>(); }, fileTypes(supportedVideoExtensions, FileKind::Video)});
 
 }  // namespace
 

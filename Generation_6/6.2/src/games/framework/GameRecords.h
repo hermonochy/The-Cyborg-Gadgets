@@ -9,6 +9,9 @@
 
 namespace cyborg {
 
+// The settings of the tilt control. Each game keeps its own.
+const std::vector<GameOption>& tiltOptions();
+
 // Everything about games that outlasts a session. Scores, settings and lists live in NVS; saved sessions, which can
 // be larger, are documents on the internal flash.
 class GameRecords {
@@ -32,6 +35,8 @@ class GameRecords {
   void clearScores(const GameInfo& game, int variant);
 
   int option(const GameInfo& game, const std::string& key) const;
+  TiltSettings tiltSettings(const GameInfo& game) const;
+  bool isTilted(const GameInfo& game) const;  // Whether the player has chosen the tilt control.
   void setOption(const GameInfo& game, const std::string& key, int value);
 
   std::vector<std::string> recent() const { return list("recent"); }

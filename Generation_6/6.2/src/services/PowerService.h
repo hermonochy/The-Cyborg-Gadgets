@@ -42,6 +42,7 @@ class PowerService {
     KeepAwake& operator=(KeepAwake&& other) noexcept;
     ~KeepAwake() { release(); }
     void release();
+    explicit operator bool() const { return service != nullptr; }
 
    private:
     PowerService* service = nullptr;
@@ -94,6 +95,9 @@ class PowerService {
   // Called before deep sleep, power-off and restart so that open applications can save their state.
   void onShutdown(std::function<void()> action) { shutdownActions.push_back(std::move(action)); }
 
+  std::function<void()> beforeScreenOn;  // Draws what is to be seen first.
+  std::function<void()> afterScreenOff;
+
   const BatteryReading& battery() const { return reading; }
   sleepcontrol::RetainedState retainedAtStart() const { return startState; }
 
@@ -103,7 +107,7 @@ class PowerService {
   void applyCpuSpeed() const;
   void sleepLightly();
   void handleWake(WakeCause cause);
-  uint64_t sleepTimerMs() const;
+  uint64_t sleepTimerMs(bool isDeepSleep) const;
   void prepareToStop();
 
   Parts parts;

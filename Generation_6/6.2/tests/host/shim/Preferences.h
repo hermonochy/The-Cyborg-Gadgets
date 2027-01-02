@@ -31,7 +31,10 @@ class Preferences {
   uint16_t getUShort(const char* key) { return isKey(key) ? static_cast<uint16_t>(std::stoi(store()[space][key])) : 0; }
   void putUShort(const char* key, uint16_t value) { check(key), store()[space][key] = std::to_string(value); }
   size_t getBytesLength(const char* key) { return isKey(key) ? store()[space][key].size() : 0; }
-  size_t getBytes(const char* key, void* data, size_t length) { return std::memcpy(data, store()[space][key].data(), length), length; }
+  size_t getBytes(const char* key, void* data, size_t length) {
+    if (getBytesLength(key) == 0 || getBytesLength(key) > length) return 0;
+    return std::memcpy(data, store()[space][key].data(), getBytesLength(key)), getBytesLength(key);
+  }
   void putBytes(const char* key, const void* data, size_t length) { check(key), store()[space][key] = std::string(static_cast<const char*>(data), length); }
 
  private:

@@ -8,7 +8,8 @@ namespace cyborg {
 
 namespace {
 
-constexpr const char* servers[] = {"pool.ntp.org", "time.google.com", "time.cloudflare.com"};
+// Run by volunteers, and a different one each time.
+constexpr const char* servers[] = {"0.pool.ntp.org", "1.pool.ntp.org", "2.pool.ntp.org"};
 std::function<void()> synchronised;
 
 }  // namespace

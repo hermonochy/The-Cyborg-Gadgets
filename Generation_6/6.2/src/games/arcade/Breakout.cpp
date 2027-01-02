@@ -8,41 +8,28 @@ constexpr int columns = 11, brickWidth = 32, brickHeight = 16, left = 29, top = 
 constexpr float paddleY = 432, ballRadius = 6;
 
 // One level per block of lines. Digits are ordinary bricks in six colours, H takes two hits, X explodes and # never breaks.
-constexpr const char* builtInLevels =
-    "...........\n11111111111\n22222222222\n33333333333\n44444444444\n55555555555\n"
-    "\n"
-    ".1.1.1.1.1.\n2.2.2.2.2.2\n.3.3.X.3.3.\n4.4.4.4.4.4\n.5.5.5.5.5.\n6.6.6.6.6.6\n"
-    "\n"
-    "HHHHHHHHHHH\n1.........1\n1.2222222.1\n1.2.XXX.2.1\n1.2222222.1\n1.........1\n33333333333\n"
-    "\n"
-    ".....5.....\n....555....\n...55X55...\n..5555555..\n.HHHHHHHHH.\n..4444444..\n...44X44...\n....444....\n"
-    "\n"
-    "1.2.3.4.5.6\n1.2.3.4.5.6\n#.#.#.#.#.#\n1.2.3.4.5.6\n1.2.3.4.5.6\nH.H.H.H.H.H\n"
-    "\n"
-    "..66...66..\n.6666.6666.\n66666X66666\n.666666666.\n..6666666..\n...66H66...\n....HHH....\n.....H.....\n"
-    "\n"
-    "#1111X1111#\n#2222.2222#\n#3333.3333#\n#4444.4444#\n#5555X5555#\n###HHHHH###\n"
-    "\n"
-    "X.X.X.X.X.X\nHHHHHHHHHHH\n12345654321\nHHHHHHHHHHH\n65432123456\nHHHHHHHHHHH\nX.X.X.X.X.X\n";
-
 enum class Gift : uint8_t { Wide, Balls, Slow, Laser, Life };
 
 class BreakoutGame : public Game {
  public:
   void start() override {
-    levels.clear();
-    std::string block, text = asset("levels.txt", builtInLevels) + "\n\n";
-    for (size_t at = 0; at < text.size();) {
-      const size_t end = text.find('\n', at);
-      const std::string line = text.substr(at, end - at);
-      at = end == std::string::npos ? text.size() : end + 1;
-      if (line.empty() || line == "\r") {
-        if (!block.empty()) levels.push_back(TileMap::fromText(block));
-        block.clear();
-      } else {
-        block += line + "\n";
+    loadAsset("levels.txt", [this](const std::string& content) {
+      levels.clear();
+      std::string block;
+      const std::string text = content + "\n\n";
+      for (size_t at = 0; at < text.size();) {
+        const size_t end = text.find('\n', at);
+        const std::string line = text.substr(at, end - at);
+        at = end == std::string::npos ? text.size() : end + 1;
+        if (line.empty() || line == "\r") {
+          if (!block.empty()) levels.push_back(TileMap::fromText(block));
+          block.clear();
+        } else {
+          block += line + "\n";
+        }
       }
-    }
+      return !levels.empty();
+    });
     lives = 3;
     level = 0;
     paddle = width() / 2.0f;

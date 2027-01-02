@@ -34,7 +34,7 @@ ChannelGain gainWhileActive(AudioChannel channel, bool effectActive, bool alertA
 }
 
 void AudioService::begin() {
-  startTask(mixerTask, [this] { runMixer(); });
+  if (!startTask(mixerTask, [this] { runMixer(); })) logError("audio", "nothing will be heard");
 }
 
 void AudioService::play(AudioChannel channel, std::shared_ptr<AudioSource> source) {

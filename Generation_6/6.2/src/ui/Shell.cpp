@@ -3,14 +3,15 @@
 #include <algorithm>
 
 #include "../core/System.h"
+#include "../scripting/ScriptService.h"
 #include "Dialogs.h"
+#include "Launcher.h"
 #include "Widgets.h"
 
 namespace cyborg {
 
 namespace {
 
-constexpr int launcherCell = 118;
 constexpr uint32_t toastMs = 2200;
 constexpr uint32_t notificationToastMs = 4500;
 
@@ -42,6 +43,7 @@ void Shell::begin() {
   lv_timer_create([](lv_timer_t* timer) { static_cast<Shell*>(lv_timer_get_user_data(timer))->updateSecond(); }, 250, this);
   lv_screen_load(homeScreen);
   updateStatusBar();
+  updateLock();
 }
 
 void Shell::handleEvent(const Event& event) {
@@ -58,15 +60,19 @@ void Shell::handleEvent(const Event& event) {
     case EventType::AlarmsChanged:
     case EventType::RecorderChanged:
       updateRecordingIndicator();
-      break;
+      [[fallthrough]];
     case EventType::MediaChanged:
       updateStatusBar();
       break;
     case EventType::AlertChanged:
       showAlert();
       break;
+    case EventType::LockChanged:
+      updateLock();
+      break;
     case EventType::NotificationsChanged:
       updateStatusBar();
+      if (lockScreen) lockScreen->refreshNews();
       if (event.value == 1) showToastFor(event.id);
       break;
     case EventType::ScreenChanged:
@@ -75,6 +81,7 @@ void Shell::handleEvent(const Event& event) {
         updateStatusBar();
         lv_obj_invalidate(lv_screen_active());
         lv_obj_invalidate(lv_layer_top());
+        lv_obj_invalidate(lv_layer_sys());
       } else {
         closePanel();
       }
@@ -122,7 +129,33 @@ void Shell::applyWatchFace() {
   face->update(system);
 }
 
+void Shell::updateLock() {
+  const bool isLocked = system.lock.isLocked();
+  if (isLocked == (lockScreen != nullptr)) return;
+  if (!isLocked) {
+    lockScreen.reset();
+    updateSecond();
+    return;
+  }
+  lv_indev_wait_release(lv_indev_get_next(nullptr));
+  lockScreen = std::make_unique<LockScreen>(system);
+}
+
+void Shell::drawLockNow() {
+  updateLock();
+  if (!lockScreen) return;
+  lockScreen->showFace();
+  lockScreen->update();
+  lv_obj_invalidate(lv_layer_sys());
+  lv_refr_now(nullptr);
+}
+
+void Shell::refusePin() {
+  if (lockScreen) lockScreen->refuse();
+}
+
 void Shell::updateSecond() {
+  if (lockScreen) lockScreen->update();
   if (lv_screen_active() == homeScreen && !launcher && face) face->update(system);
   if (recordingPill) updateRecordingIndicator();
 }
@@ -135,7 +168,7 @@ void Shell::showHome() {
 
 void Shell::openLauncher() {
   if (launcher) return;
-  buildLauncher();
+  launcher = Launcher::create(system, homeScreen, [this] { closeLauncher(); });
   lv_obj_add_flag(faceHolder, LV_OBJ_FLAG_HIDDEN);
   ui::slideIn(launcher, 0, 80);
   updateStatusBar();
@@ -147,43 +180,6 @@ void Shell::closeLauncher() {
   lv_obj_remove_flag(faceHolder, LV_OBJ_FLAG_HIDDEN);
   updateSecond();
   updateStatusBar();
-}
-
-void Shell::buildLauncher() {
-  launcher = ui::scrollColumn(homeScreen);
-  lv_obj_set_pos(launcher, 0, layout::statusBarHeight);
-  lv_obj_set_flex_flow(launcher, LV_FLEX_FLOW_ROW_WRAP);
-  ui::fit(launcher, [target = launcher] {
-    lv_obj_set_size(target, layout::width, layout::height - layout::statusBarHeight);
-    lv_obj_set_style_pad_hor(target, (layout::width - layout::width / launcherCell * launcherCell) / 2, 0);
-  });
-  lv_obj_set_style_pad_top(launcher, 14, 0);
-  lv_obj_set_style_pad_row(launcher, 8, 0);
-  lv_obj_set_style_pad_column(launcher, 0, 0);
-  for (const AppDescriptor& descriptor : AppRegistration::all()) {
-    if (descriptor.order < 0) continue;
-    lv_obj_t* cell = ui::column(launcher, 6);
-    lv_obj_set_size(cell, launcherCell, 122);
-    lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t* tile = ui::box(cell);
-    lv_obj_set_size(tile, 84, 84);
-    lv_obj_set_style_radius(tile, 26, 0);
-    lv_obj_set_style_bg_color(tile, color(colors::surface), 0);
-    lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(tile, 1, 0);
-    lv_obj_set_style_border_color(tile, color(colors::outline), 0);
-    lv_obj_center(ui::accentLabel(tile, descriptor.icon, fonts::iconLarge));
-    ui::label(cell, descriptor.name, fonts::caption);
-    lv_obj_set_style_opa(cell, LV_OPA_60, LV_STATE_PRESSED);
-    ui::onClick(cell, [this, id = descriptor.id] { system.apps.open(id); });
-  }
-  // Pulling down at the top returns to the watch face.
-  ui::on(launcher, LV_EVENT_SCROLL, [this](lv_event_t*) {
-    if (launcher && lv_obj_get_scroll_y(launcher) < -70 && lv_indev_active()) {
-      lv_indev_wait_release(lv_indev_active());
-      closeLauncher();
-    }
-  });
 }
 
 // ---- Status bar ----
@@ -220,6 +216,8 @@ void Shell::updateStatusBar() {
   std::string text;
   if (!system.notifications.all().empty()) text += icons::bell;
   if (system.media.state() == PlaybackState::Playing) text += icons::music;
+  if (system.scripts->isRunning()) text += icons::script;
+  if (system.mail.unread() > 0) text += icons::mail;
   if (system.settings.get().silentMode) text += icons::bellOff;
   if (system.bluetooth.isReady()) text += icons::bluetooth;
   if (system.wifi.isConnected()) text += wifiIconFor(system.wifi.linkInfo().signal);
@@ -244,6 +242,7 @@ void Shell::updateRecordingIndicator() {
     lv_obj_set_ext_click_area(recordingPill, 8);
     ui::label(recordingPill, "", fonts::caption, 0x000000);
     ui::onClick(recordingPill, [this] {
+      if (system.lock.isLocked()) return;
       if (system.apps.currentId() == std::string("recorder")) return;
       ui::dialogs::closeAll();
       closePanel();
@@ -351,6 +350,10 @@ void Shell::fillQuickPanel(lv_obj_t* list) {
                         },
                         icon));
   }
+  ui::iconButton(shortcuts, icons::torch, ui::ButtonLook::Secondary, [this] {
+    closePanel();
+    system.apps.openOnTop("torch");
+  }, 64);
 
   ui::SliderOptions brightness;
   brightness.lowest = 1;
@@ -363,6 +366,16 @@ void Shell::fillQuickPanel(lv_obj_t* list) {
   volume.suffix = "%";
   ui::sliderRow(list, icons::volume, "Volume", volume,
                 [this](int value) { system.settings.change([value](SystemSettings& s) { s.mediaVolume = static_cast<uint8_t>(value); }); });
+
+  // Reachable whatever a script does, because scripts have no say in this panel.
+  if (system.scripts->isRunning()) {
+    lv_obj_t* card = ui::card(list);
+    ui::paragraph(card, "Running: " + system.scripts->session()->program.name, fonts::body, colors::text);
+    lv_obj_set_width(ui::button(card, "Stop the script", ui::ButtonLook::Danger, [this] {
+                       system.scripts->stop();
+                       closePanel();
+                     }, icons::stop), LV_PCT(100));
+  }
 
   if (system.media.state() == PlaybackState::Playing || system.media.state() == PlaybackState::Paused) {
     lv_obj_t* player = ui::card(list);
@@ -422,7 +435,7 @@ void Shell::toast(const std::string& text) {
 }
 
 void Shell::showToastFor(uint32_t notificationId) {
-  if (system.notifications.all().empty() || !system.power.isScreenOn()) return;
+  if (system.notifications.all().empty() || !system.power.isScreenOn() || system.lock.isLocked()) return;
   const Notification& item = system.notifications.all().front();
   if (item.id != notificationId) return;
   lv_obj_t* holder = ui::box(lv_layer_top());

@@ -49,10 +49,10 @@ void GamePage::begin(bool continuesSession) {
   if (!session) {
     GameSession::Setup setup;
     setup.option = [this](const char* key) { return info.scoredBy && std::string(key) == info.scoredBy ? variant : records.option(info, key); };
-    setup.readAsset = [this](const char* fileName) {
-      if (!system().files.isCardAvailable()) return std::string();
+    setup.readAsset = [this](const char* fileName, AssetPlace place) {
+      if (place == AssetPlace::Card && !system().files.isCardAvailable()) return std::string();
       LargeVector<char> text;
-      const std::string path = std::string(SdCard::mountPoint) + "/" + assetFolder + "/" + info.id + "/" + fileName;
+      const std::string path = (place == AssetPlace::Card ? SdCard::mountPoint : FileService::internalFolder()) + "/" + assetFolder + "/" + info.id + "/" + fileName;
       return system().files.read(path, text, largestAsset) == FileError::None ? std::string(text.begin(), text.end()) : std::string();
     };
     setup.seed = static_cast<uint32_t>(system().time.nowUtcMs()) ^ uptimeMs() << 8;
@@ -106,13 +106,10 @@ void GamePage::run() {
   ignoresTouch = true;  // The finger may still be on the menu's button.
   session->touches().reset();
   awake = system().power.keepAwake(AwakeLock::Screen);
-  if (info.usesTilt) {
-    static constexpr float sensitivities[] = {0.65f, 1, 1.5f}, deadZones[] = {0.03f, 0.08f, 0.16f};
-    TiltSettings tilt;
-    tilt.sensitivity = sensitivities[records.option(info, "tilt")];
-    tilt.deadZone = deadZones[records.option(info, "dead")];
-    tilt.invertsPitch = records.option(info, "invert") == 1;
-    session->services().tilt.begin(system().motion, system().orientation.current(), tilt);
+  if (records.isTilted(info)) {
+    TiltControl& tilt = session->services().tilt;
+    tilt.begin(system().motion, system().orientation.current(), records.tiltSettings(info));
+    if (!tilt.isActive()) system().shell.toast("The motion sensor does not answer. The settings of the game offer touch.");
   }
   audio.resume();
   session->running().onResume();
@@ -150,6 +147,12 @@ void GamePage::showPauseMenu() {
                                                                                   begin(false);
                                                                                   run();
                                                                                 }}};
+  if (records.isTilted(info)) {
+    choices.push_back({icons::compass, "Set neutral position", [this] {
+                         session->services().tilt.calibrate();
+                         run();
+                       }});
+  }
   if (info.canSave) {
     choices.push_back({icons::save, "Save", [this] {
                          keepSession();
@@ -201,6 +204,12 @@ void GamePage::keepSession() {
   records.saveSession(info, document);
 }
 
+// Before a game with tilt control goes on, the hand has to rest for a moment.
+bool GamePage::isTakingNeutral() const {
+  const TiltControl& tilt = session->services().tilt;
+  return tilt.isActive() && tilt.isCalibrating();
+}
+
 // ---- Pictures ----
 
 void GamePage::tick() {
@@ -218,7 +227,11 @@ void GamePage::tick() {
   const float elapsed = std::min(0.25f, static_cast<float>(now - tickedAtUs) / 1e6f);
   if (elapsed < session->stepSeconds() * 0.9f) return;  // Nothing new to show yet.
   tickedAtUs = now;
-  if (holdSeconds > 0) {
+  TiltControl& tilt = session->services().tilt;
+  if (tilt.steer() != 0 || tilt.pull() != 0) touchedAtMs = uptimeMs();
+  if (isTakingNeutral()) {
+    tilt.update(elapsed);
+  } else if (holdSeconds > 0) {
     holdSeconds -= elapsed;
   } else if (session->advance(elapsed) > 0) {
     hasUnsavedProgress = true;
@@ -268,6 +281,13 @@ void GamePage::drawExtras(Painter& painter) const {
   const uint16_t signColor = rgb(0x9FB3BF);
   painter.fillBox(middle - size / 2, top, size / 3, size, signColor);
   painter.fillBox(middle + size / 2 - size / 3, top, size / 3, size, signColor);
+  if (isTakingNeutral()) {
+    const lv_font_t* font = scale == 2 ? fonts::tiny : fonts::title;
+    const int line = lv_font_get_line_height(font), y = painter.height() / 2 - line;
+    painter.fillBox(0, y - line / 2, painter.width(), line * 3, rgb(0x0B1116));
+    painter.text(middle, y, "Hold the watch the way", font, rgb(0xE8F1F5), Align::Center);
+    painter.text(middle, y + line, "you like to play", font, rgb(0xE8F1F5), Align::Center);
+  }
   if (!showsPerformance) return;
   char text[64];
   snprintf(text, sizeof(text), "%.0f fps  sim %.1f  draw %.1f ms", averageFrameMs > 0 ? 1000 / averageFrameMs : 0, averageStepMs, averageDrawMs);

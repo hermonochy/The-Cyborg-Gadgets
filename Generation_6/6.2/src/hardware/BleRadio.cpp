@@ -2,6 +2,7 @@
 
 #include <BLEDevice.h>
 
+#include <algorithm>
 #include <atomic>
 #include <utility>
 
@@ -12,6 +13,7 @@ namespace cyborg {
 namespace {
 
 constexpr uint32_t connectTimeoutMs = 8000;
+constexpr const char* nameWhenHidden = "BLE";  // The stack insists on one. Only a linked gadget could read it.
 
 std::vector<uint8_t> bytesOf(const String& text) { return {text.begin(), text.end()}; }
 
@@ -25,6 +27,7 @@ struct BleRadio::Stack : BLEAdvertisedDeviceCallbacks, BLEServerCallbacks, BLECl
   BLERemoteCharacteristic* remoteInput = nullptr;
   std::atomic<int> incomingLinks{0};
   std::atomic<bool> outgoingLink{false};
+  std::atomic<bool> isVisible{false};
   static Stack* active;  // The library's scan and notify callbacks carry no context.
 
   void onResult(BLEAdvertisedDevice device) override {
@@ -44,7 +47,7 @@ struct BleRadio::Stack : BLEAdvertisedDeviceCallbacks, BLEServerCallbacks, BLECl
 
   void onDisconnect(BLEServer*) override {
     --incomingLinks;
-    BLEDevice::startAdvertising();
+    if (isVisible) BLEDevice::startAdvertising();
     handlers.linkChanged();
   }
 
@@ -69,8 +72,8 @@ void BleRadio::begin(Handlers eventHandlers) {
   Stack::active = stack.get();
 }
 
-bool BleRadio::on(const std::string& deviceName) {
-  if (!BLEDevice::init(deviceName.c_str())) {
+bool BleRadio::on() {
+  if (!BLEDevice::init(nameWhenHidden)) {
     logError("ble", "stack did not start");
     return false;
   }
@@ -81,11 +84,35 @@ bool BleRadio::on(const std::string& deviceName) {
   input->setCallbacks(stack.get());
   stack->output = service->createCharacteristic(linkOutput, BLECharacteristic::PROPERTY_NOTIFY);
   service->start();
+  return true;
+}
+
+void BleRadio::setVisible(bool isVisible, const std::string& deviceName) {
+  if (!BLEDevice::getInitialized()) return;
+  stack->isVisible = isVisible;
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
+  advertising->stop();
+  ble_svc_gap_device_name_set(isVisible ? deviceName.c_str() : nameWhenHidden);
+  if (!isVisible) return;
+  advertising->reset();
   advertising->addServiceUUID(linkService);
   advertising->setScanResponse(true);
+  advertising->setName(deviceName.c_str());
   BLEDevice::startAdvertising();
-  return true;
+}
+
+bool BleRadio::useAddress(const RadioAddress& address) {
+  if (!BLEDevice::getInitialized() || isLinked()) return false;
+  if (address.isFactory()) return BLEDevice::setOwnAddrType(BLE_OWN_ADDR_PUBLIC);
+  // The controller refuses a new address while it advertises or searches.
+  stopScan();
+  if (stack->isVisible) BLEDevice::getAdvertising()->stop();
+  uint8_t reversed[6];
+  std::reverse_copy(address.bytes.begin(), address.bytes.end(), reversed);
+  reversed[5] |= 0xC0;  // Marks it as random for this kind of radio.
+  const bool isTaken = BLEDevice::setOwnAddr(reversed) && BLEDevice::setOwnAddrType(BLE_OWN_ADDR_RANDOM);
+  if (stack->isVisible) BLEDevice::startAdvertising();
+  return isTaken;
 }
 
 void BleRadio::off() {
@@ -98,6 +125,7 @@ void BleRadio::off() {
   stack->client = nullptr;
   stack->incomingLinks = 0;
   stack->outgoingLink = false;
+  stack->isVisible = false;
 }
 
 bool BleRadio::startScan(uint32_t seconds) {

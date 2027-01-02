@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "ByteOrder.h"
+#include "CodecSetup.h"
 #include "JpegHeader.h"
 
 namespace cyborg {
@@ -21,38 +22,28 @@ constexpr uint32_t secondUs = 1000000;
 
 bool hasTag(const uint8_t* data, const char* tag) { return std::memcmp(data, tag, 4) == 0; }
 
-bool isJpegTag(const uint8_t* data) {
+VideoCoding codingOf(const uint8_t* data) {
   const char* tag = reinterpret_cast<const char*>(data);
-  return strncasecmp(tag, "MJPG", 4) == 0 || strncasecmp(tag, "JPEG", 4) == 0;
+  const auto is = [tag](const char* name) { return strncasecmp(tag, name, 4) == 0; };
+  if (is("MJPG") || is("JPEG")) return VideoCoding::Jpeg;
+  if (is("H264") || is("X264") || is("AVC1")) return VideoCoding::H264;
+  return VideoCoding::None;
 }
 
 int streamOf(const uint8_t* tag) { return tag[0] >= '0' && tag[0] <= '9' && tag[1] >= '0' && tag[1] <= '9' ? (tag[0] - '0') * 10 + tag[1] - '0' : -1; }
 
 }  // namespace
 
-const char* describe(AviError error) {
-  switch (error) {
-    case AviError::None:
-      return "";
-    case AviError::NotAvi:
-      return "This is not a complete AVI file.";
-    case AviError::NoVideo:
-      return "The file contains no video.";
-    case AviError::UnsupportedVideo:
-      return "Only Motion JPEG video can be played. See the media guide for how to convert files.";
-    case AviError::UnsupportedAudio:
-      return "The sound must be PCM or MP3. See the media guide for how to convert files.";
-  }
-  return "";
-}
-
-AviError AviReader::open(OpenFile source) {
+MovieError AviReader::open(OpenFile source) {
   file = std::move(source);
-  const AviError error = readHeaders();
-  if (error != AviError::None) return error;
+  const MovieError error = readHeaders();
+  if (error != MovieError::None) return error;
   position = movieStart + 4;
-  examineFirstPicture();
-  return AviError::None;
+  details.container = "AVI";
+  if (details.video == VideoCoding::Jpeg) examineFirstPicture();
+  details.framesPerSecond = 1e6 / microsecondsPerFrame;
+  details.durationMs = timeOf(frameCount);
+  return MovieError::None;
 }
 
 // The stream header is often careless about size and says nothing of pixels that are not square; the pictures know.
@@ -60,10 +51,10 @@ void AviReader::examineFirstPicture() {
   constexpr size_t headerBytes = 4096;
   constexpr double leastDifference = 0.02;  // The frame aspect is stored too coarsely for anything finer.
   const HeapArray<uint8_t> start = allocateLarge<uint8_t>(headerBytes);
-  AviChunk chunk = next();
-  for (int tries = 0; tries < 60 && chunk.kind != AviChunkKind::End && (chunk.kind != AviChunkKind::Video || chunk.length < 64); ++tries) chunk = next();
-  if (start && chunk.kind == AviChunkKind::Video) {
-    const JpegHeader picture = readJpegHeader(start.get(), readChunk(start.get(), headerBytes));
+  MoviePacket chunk = next();
+  for (int tries = 0; tries < 60 && chunk.kind != PacketKind::End && (chunk.kind != PacketKind::Video || chunk.length < 64); ++tries) chunk = next();
+  if (start && chunk.kind == PacketKind::Video) {
+    const JpegHeader picture = readJpegHeader(start.get(), read(start.get(), headerBytes));
     if (picture.isValid()) {
       const bool holdsHalfPictures = details.height >= picture.height * 2 - 8 && details.width == picture.width;  // Interlaced.
       details.width = picture.width;
@@ -81,9 +72,9 @@ void AviReader::examineFirstPicture() {
   nextFrame = 0;
 }
 
-AviError AviReader::readHeaders() {
+MovieError AviReader::readHeaders() {
   uint8_t header[listHeaderBytes];
-  if (file.read(header, sizeof(header)) != sizeof(header) || !hasTag(header, "RIFF") || !hasTag(header + 8, "AVI ")) return AviError::NotAvi;
+  if (file.read(header, sizeof(header)) != sizeof(header) || !hasTag(header, "RIFF") || !hasTag(header + 8, "AVI ")) return MovieError::NotMovie;
   uint32_t cursor = listHeaderBytes;
   while (cursor + chunkHeaderBytes <= file.size()) {
     if (!file.seek(cursor) || file.read(header, sizeof(header)) < chunkHeaderBytes) break;
@@ -100,13 +91,13 @@ AviError AviReader::readHeaders() {
     if (length > file.size() - dataStart) break;
     cursor = dataStart + length + (length & 1);
   }
-  if (movieStart == 0) return AviError::NotAvi;
-  if (videoStream < 0) return AviError::NoVideo;
-  if (!videoIsJpeg || details.width <= 0 || details.height <= 0) return AviError::UnsupportedVideo;
-  if (audioStream >= 0 && !audioIsPlayable) return AviError::UnsupportedAudio;
-  if (details.microsecondsPerFrame == 0) details.microsecondsPerFrame = secondUs / 15;
-  details.hasAudio = audioStream >= 0;
-  return AviError::None;
+  if (movieStart == 0) return MovieError::NotMovie;
+  if (videoStream < 0) return MovieError::NoVideo;
+  if (details.video == VideoCoding::None || details.width <= 0 || details.height <= 0) return MovieError::UnsupportedVideo;
+  if (audioStream >= 0 && !details.hasAudio()) details.soundProblem = "Its sound is not supported.";
+  if (!details.hasAudio()) audioStream = -1;
+  if (microsecondsPerFrame == 0) microsecondsPerFrame = secondUs / 15;
+  return MovieError::None;
 }
 
 void AviReader::readStreamList(uint32_t cursor, uint32_t end) {
@@ -125,17 +116,17 @@ void AviReader::readStreamList(uint32_t cursor, uint32_t end) {
     uint8_t body[64] = {};
     const size_t received = file.read(body, std::min<size_t>(length, sizeof(body)));
     if (hasTag(data, "avih") && received >= 40) {
-      details.microsecondsPerFrame = readLittle32(body);
-      details.frameCount = readLittle32(body + 16);
+      microsecondsPerFrame = readLittle32(body);
+      frameCount = readLittle32(body + 16);
     } else if (hasTag(data, "strh") && received >= 36) {
       inVideoStream = videoStream < 0 && hasTag(body, "vids");
       inAudioStream = audioStream < 0 && hasTag(body, "auds");
       if (inVideoStream) {
         videoStream = streamIndex;
-        videoIsJpeg = isJpegTag(body + 4);
+        details.video = codingOf(body + 4);
         const uint32_t scale = readLittle32(body + 20), rate = readLittle32(body + 24), frames = readLittle32(body + 32);
-        if (scale > 0 && rate > 0) details.microsecondsPerFrame = static_cast<uint32_t>(static_cast<uint64_t>(scale) * secondUs / rate);
-        if (frames > 0) details.frameCount = frames;
+        if (scale > 0 && rate > 0) microsecondsPerFrame = static_cast<uint32_t>(static_cast<uint64_t>(scale) * secondUs / rate);
+        if (frames > 0) frameCount = frames;
       }
       if (inAudioStream) audioStream = streamIndex;
       ++streamIndex;
@@ -147,10 +138,14 @@ void AviReader::readStreamList(uint32_t cursor, uint32_t end) {
         details.width = static_cast<int32_t>(readLittle32(body + 4));
         const auto height = static_cast<int32_t>(readLittle32(body + 8));
         details.height = height < 0 ? -height : height;
-        videoIsJpeg = videoIsJpeg || isJpegTag(body + 16);
+        if (details.video == VideoCoding::None) details.video = codingOf(body + 16);
       } else if (inAudioStream) {
-        details.audio = parseWaveFormat(body, received);
-        audioIsPlayable = isPlayablePcm(details.audio) || details.audio.encoding == waveEncodingMp3;
+        AudioFormat& audio = details.audio;
+        audio.wave = parseWaveFormat(body, received);
+        if (isPlayablePcm(audio.wave)) audio.coding = AudioCoding::Pcm;
+        if (isPlayableIma(audio.wave)) audio.coding = AudioCoding::Ima;
+        if (audio.wave.encoding == waveEncodingMp3) audio.coding = AudioCoding::Mp3;
+        if (audio.wave.encoding == waveEncodingAac && received > 20) parseAacSetup(body + 18, received - 18, audio, details.soundProblem);
       }
     }
     cursor = dataStart + length + (length & 1);
@@ -162,7 +157,7 @@ void AviReader::readIndex(uint32_t start, uint32_t length) {
   HeapArray<uint8_t> block = allocateLarge<uint8_t>(indexBlockBytes);
   if (!block || !file.seek(start)) return;
   // One seek point per second keeps the table small for long videos.
-  const uint32_t spacing = std::max<uint32_t>(1, details.microsecondsPerFrame ? secondUs / details.microsecondsPerFrame : 15);
+  const uint32_t spacing = std::max<uint32_t>(1, microsecondsPerFrame ? secondUs / microsecondsPerFrame : 15);
   uint32_t frame = 0;
   bool offsetsAreAbsolute = false, isFirst = true;
   for (uint32_t done = 0; done + indexEntryBytes <= length;) {
@@ -177,16 +172,18 @@ void AviReader::readIndex(uint32_t start, uint32_t length) {
         isFirst = false;
       }
       if (streamOf(data) != videoStream || data[2] != 'd') continue;
-      if (frame % spacing == 0) seekPoints.push_back({frame, offsetsAreAbsolute ? offset : movieStart + offset});
+      constexpr uint32_t keyFlag = 0x10;
+      const bool isKey = details.video == VideoCoding::Jpeg || readLittle32(data + 4) & keyFlag;
+      if (isKey && (seekPoints.empty() || frame >= seekPoints.back().frame + spacing)) seekPoints.push_back({frame, offsetsAreAbsolute ? offset : movieStart + offset});
       ++frame;
     }
     done += received;
   }
-  if (frame > 0) details.frameCount = frame;
+  if (frame > 0) frameCount = frame;
 }
 
-AviChunk AviReader::next() {
-  AviChunk chunk;
+MoviePacket AviReader::next() {
+  MoviePacket chunk;
   uint8_t header[listHeaderBytes];
   while (position + chunkHeaderBytes <= file.size()) {
     if (!file.seek(position) || file.read(header, chunkHeaderBytes) != chunkHeaderBytes) return chunk;
@@ -200,9 +197,9 @@ AviChunk AviReader::next() {
     position = dataStart + length + (length & 1);
     const int stream = streamOf(header);
     if (stream == videoStream && header[2] == 'd') {
-      chunk = {AviChunkKind::Video, length, nextFrame++};
+      chunk = {PacketKind::Video, length, timeOf(nextFrame++), details.video == VideoCoding::Jpeg};
     } else if (stream == audioStream && stream >= 0 && header[2] == 'w') {
-      chunk = {AviChunkKind::Audio, length, 0};
+      chunk = {PacketKind::Audio, length, 0, true};
     } else {
       continue;
     }
@@ -212,13 +209,14 @@ AviChunk AviReader::next() {
   return chunk;
 }
 
-size_t AviReader::readChunk(uint8_t* buffer, size_t capacity) {
+size_t AviReader::read(uint8_t* buffer, size_t capacity) {
   const size_t received = file.read(buffer, std::min<size_t>(capacity, chunkRemaining));
   chunkRemaining -= static_cast<uint32_t>(received);
   return received;
 }
 
-uint32_t AviReader::seekToFrame(uint32_t frame) {
+uint32_t AviReader::seek(uint32_t milliseconds, uint32_t) {
+  const auto frame = static_cast<uint32_t>(static_cast<uint64_t>(milliseconds) * 1000 / microsecondsPerFrame);
   auto point = std::upper_bound(seekPoints.begin(), seekPoints.end(), frame, [](uint32_t value, const SeekPoint& item) { return value < item.frame; });
   if (point == seekPoints.begin()) {
     position = movieStart + 4;
@@ -228,7 +226,7 @@ uint32_t AviReader::seekToFrame(uint32_t frame) {
   --point;
   position = point->offset;
   nextFrame = point->frame;
-  return nextFrame;
+  return timeOf(nextFrame);
 }
 
 }  // namespace cyborg

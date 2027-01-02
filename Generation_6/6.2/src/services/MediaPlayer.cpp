@@ -9,7 +9,7 @@ namespace cyborg {
 
 namespace {
 
-constexpr TaskConfig decoderTask{"music", 8192, 4, Core::System};
+constexpr TaskConfig decoderTask{"music", 20480, 4, Core::System, true};
 constexpr size_t bufferFrames = 65536;  // About 1.5 seconds; rides out slow SD card moments.
 constexpr uint32_t restartInsteadAfterMs = 4000;
 constexpr uint32_t noSeek = UINT32_MAX;
@@ -115,7 +115,14 @@ void MediaPlayer::startTrack(const std::string& path) {
   jobs.submit([this, opened = session] { opened->decoder = openAudio(files, trackPath); },
               [this, opened = session] {
                 if (opened != session) return;  // Another track was chosen meanwhile.
-                if (!opened->decoder || !opened->stream->allocate(bufferFrames)) {
+                bool isStarted = false;
+                if (opened->decoder && opened->stream->allocate(bufferFrames)) {
+                  trackInfo = opened->decoder->info();
+                  opened->stream->configure(trackInfo.sampleRate, trackInfo.channels);
+                  opened->whenFinished = [this, id = opened->id] { loop.post([this, id] { handleTrackEnd(id); }); };
+                  isStarted = startTask(decoderTask, [opened] { decode(opened); });
+                }
+                if (!isStarted) {
                   lastProblem = opened->decoder ? "Not enough memory" : "This file cannot be played";
                   logWarning("media", "%s: %s", trackPath.c_str(), lastProblem.c_str());
                   // Skips damaged files in a playlist, but gives up rather than spin through a folder of them.
@@ -126,10 +133,6 @@ void MediaPlayer::startTrack(const std::string& path) {
                   return;
                 }
                 consecutiveFailures = 0;
-                trackInfo = opened->decoder->info();
-                opened->stream->configure(trackInfo.sampleRate, trackInfo.channels);
-                opened->whenFinished = [this, id = opened->id] { loop.post([this, id] { handleTrackEnd(id); }); };
-                startTask(decoderTask, [opened] { decode(opened); });
                 current = PlaybackState::Playing;
                 audio.play(AudioChannel::Media, opened->stream);
                 events.post({EventType::MediaChanged});

@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <utility>
 
+#include "../core/InternalStack.h"
 #include "../core/Log.h"
 
 namespace cyborg {
@@ -26,18 +27,45 @@ constexpr const char* temporarySuffix = ".new~";
 constexpr const char* backupSuffix = ".old~";
 constexpr uint64_t spareBytes = 64 * 1024;
 
+bool isOnFlash(const std::string& path) { return !paths::isInside(path, SdCard::mountPoint); }
+
+// Every call into a filesystem goes through here. The card may be used from any stack, the internal flash may not.
+template <typename Call>
+auto calling(bool usesFlash, Call call) {
+  if (!usesFlash) return call();
+  decltype(call()) result{};
+  onInternalStack([&] { result = call(); });
+  return result;
+}
+
+int removeFile(const std::string& path) {
+  return calling(isOnFlash(path), [&] { return unlink(path.c_str()); });
+}
+int moveFile(const std::string& from, const std::string& to) {
+  return calling(isOnFlash(from), [&] { return ::rename(from.c_str(), to.c_str()); });
+}
+int makeFolder(const std::string& path) {
+  return calling(isOnFlash(path), [&] { return mkdir(path.c_str(), 0775); });
+}
+int removeFolder(const std::string& path) {
+  return calling(isOnFlash(path), [&] { return rmdir(path.c_str()); });
+}
+int look(const std::string& path, struct stat& status) {
+  return calling(isOnFlash(path), [&] { return stat(path.c_str(), &status); });
+}
+
 class Folder {
  public:
-  explicit Folder(const std::string& path) : handle(opendir(path.c_str())) {}
+  explicit Folder(const std::string& path) : usesFlash(isOnFlash(path)), handle(calling(usesFlash, [&] { return opendir(path.c_str()); })) {}
   ~Folder() {
-    if (handle) closedir(handle);
+    if (handle) calling(usesFlash, [&] { return closedir(handle); });
   }
   Folder(const Folder&) = delete;
   Folder& operator=(const Folder&) = delete;
   explicit operator bool() const { return handle != nullptr; }
 
   const dirent* next() {
-    while (const dirent* entry = readdir(handle)) {
+    while (const dirent* entry = calling(usesFlash, [&] { return readdir(handle); })) {
       const std::string name = entry->d_name;
       if (name != "." && name != "..") return entry;
     }
@@ -45,6 +73,7 @@ class Folder {
   }
 
  private:
+  bool usesFlash;
   DIR* handle;
 };
 
@@ -64,6 +93,7 @@ OpenFile& OpenFile::operator=(OpenFile&& other) noexcept {
     service = other.service;
     path = std::move(other.path);
     length = other.length;
+    usesFlash = other.usesFlash;
     descriptor = std::exchange(other.descriptor, -1);
   }
   return *this;
@@ -71,31 +101,39 @@ OpenFile& OpenFile::operator=(OpenFile&& other) noexcept {
 
 size_t OpenFile::read(void* buffer, size_t count) {
   if (descriptor < 0) return 0;
-  size_t total = 0;
-  while (total < count) {
-    const ssize_t received = ::read(descriptor, static_cast<char*>(buffer) + total, count - total);
-    if (received <= 0) break;
-    total += static_cast<size_t>(received);
-  }
-  return total;
+  return calling(usesFlash, [&] {
+    size_t total = 0;
+    while (total < count) {
+      const ssize_t received = ::read(descriptor, static_cast<char*>(buffer) + total, count - total);
+      if (received <= 0) break;
+      total += static_cast<size_t>(received);
+    }
+    return total;
+  });
 }
 
 bool OpenFile::write(const void* data, size_t count) {
   if (descriptor < 0) return false;
-  return ::write(descriptor, data, count) == static_cast<ssize_t>(count);
+  return calling(usesFlash, [&] { return ::write(descriptor, data, count); }) == static_cast<ssize_t>(count);
 }
 
-bool OpenFile::seek(uint32_t position) { return descriptor >= 0 && lseek(descriptor, position, SEEK_SET) == static_cast<off_t>(position); }
+bool OpenFile::seek(uint32_t position) {
+  return descriptor >= 0 && calling(usesFlash, [&] { return lseek(descriptor, position, SEEK_SET); }) == static_cast<off_t>(position);
+}
 
-uint32_t OpenFile::position() const { return descriptor < 0 ? 0 : static_cast<uint32_t>(lseek(descriptor, 0, SEEK_CUR)); }
+uint32_t OpenFile::position() const {
+  return descriptor < 0 ? 0 : static_cast<uint32_t>(calling(usesFlash, [&] { return lseek(descriptor, 0, SEEK_CUR); }));
+}
 
-bool OpenFile::flush() { return descriptor >= 0 && fsync(descriptor) == 0; }
+bool OpenFile::flush() {
+  return descriptor >= 0 && calling(usesFlash, [&] { return fsync(descriptor); }) == 0;
+}
 
 void OpenFile::close() {
   if (descriptor < 0) return;
-  ::close(descriptor);
+  calling(usesFlash, [&] { return ::close(descriptor); });
   descriptor = -1;
-  if (paths::isInside(path, SdCard::mountPoint)) --service->openCardFiles;
+  if (!usesFlash) --service->openCardFiles;
 }
 
 FileService::Lease& FileService::Lease::operator=(Lease&& other) noexcept {
@@ -130,8 +168,8 @@ FileService::FileService(EventBus& eventBus, SdCard& sdCard, InternalFlash& inte
 
 void FileService::begin() {
   if (flash.mount()) {
-    mkdir((std::string(InternalFlash::mountPoint) + internalFilesFolder).c_str(), 0775);
-    mkdir((std::string(InternalFlash::mountPoint) + internalSystemFolder).c_str(), 0775);
+    makeFolder(internalFolder());
+    makeFolder(std::string(InternalFlash::mountPoint) + internalSystemFolder);
   }
   cardAvailable = card.mount();
   if (!cardAvailable) logInfo("files", "no SD card");
@@ -160,20 +198,20 @@ void FileService::pollCard() {
 }
 
 void FileService::unmountCard() {
-  cardAvailable = false;
+  if (cardAvailable.exchange(false)) events.post({EventType::StorageChanged});  // Whoever has a file open lets go of it.
   if (openCardFiles == 0) card.unmount();
 }
 
 std::vector<StorageVolume> FileService::volumes() const {
   std::vector<StorageVolume> result;
   if (cardAvailable) result.push_back({"SD card", SdCard::mountPoint, true});
-  if (flash.isMounted()) result.push_back({"Internal", std::string(InternalFlash::mountPoint) + internalFilesFolder, false});
+  if (flash.isMounted()) result.push_back({"Internal", internalFolder(), false});
   return result;
 }
 
 const StorageVolume* FileService::volumeOf(const std::string& path) const {
   static const StorageVolume cardVolume{"SD card", SdCard::mountPoint, true};
-  static const StorageVolume flashVolume{"Internal", std::string(InternalFlash::mountPoint) + internalFilesFolder, false};
+  static const StorageVolume flashVolume{"Internal", internalFolder(), false};
   if (paths::isInside(path, cardVolume.root)) return &cardVolume;
   if (paths::isInside(path, flashVolume.root)) return &flashVolume;
   return nullptr;
@@ -185,12 +223,15 @@ bool FileService::isAvailable(const std::string& path) const {
 
 VolumeSpace FileService::spaceOf(const std::string& path) const {
   if (!isAvailable(path)) return {};
-  return paths::isInside(path, SdCard::mountPoint) ? card.space() : flash.space();
+  return calling(isOnFlash(path), [&] { return isOnFlash(path) ? flash.space() : card.space(); });
 }
 
 std::string FileService::defaultFolder() const {
-  return cardAvailable ? SdCard::mountPoint : std::string(InternalFlash::mountPoint) + internalFilesFolder;
+  return cardAvailable ? SdCard::mountPoint : internalFolder();
 }
+
+std::string FileService::internalFolder() { return std::string(InternalFlash::mountPoint) + internalFilesFolder; }
+std::string FileService::systemFolder() { return std::string(InternalFlash::mountPoint) + internalSystemFolder; }
 
 bool FileService::isVolumeRoot(const std::string& path) const {
   const StorageVolume* volume = volumeOf(path);
@@ -221,7 +262,7 @@ FileError FileService::list(const std::string& folder, DirectoryListing& result,
   while (const dirent* entry = directory.next()) {
     if (isRequested(cancelled)) return FileError::Cancelled;
     struct stat status = {};
-    if (stat(paths::join(folder, entry->d_name).c_str(), &status) != 0) continue;
+    if (look(paths::join(folder, entry->d_name), status) != 0) continue;
     result.add(entry->d_name, S_ISDIR(status.st_mode), static_cast<uint64_t>(status.st_size), status.st_mtime);
     if (result.isFull()) break;
   }
@@ -231,12 +272,13 @@ FileError FileService::list(const std::string& folder, DirectoryListing& result,
 FileError FileService::info(const std::string& path, FileInfo& result) const {
   if (!isAvailable(path)) return FileError::NoVolume;
   result.path = path;
-  if (isVolumeRoot(path)) {  // FAT cannot stat its own root.
+  // FAT cannot stat its own root. The system's own files on internal storage belong to no volume.
+  if (volumeOf(path) && isVolumeRoot(path)) {
     result.isFolder = true;
     return FileError::None;
   }
   struct stat status = {};
-  if (stat(path.c_str(), &status) != 0) return lastError();
+  if (look(path, status) != 0) return lastError();
   result.isFolder = S_ISDIR(status.st_mode);
   result.size = static_cast<uint64_t>(status.st_size);
   result.modifiedUtc = status.st_mtime;
@@ -306,7 +348,12 @@ FileError FileService::createFolder(const std::string& folder, const std::string
   if (!isAvailable(folder)) return FileError::NoVolume;
   const std::string path = paths::join(folder, name);
   if (path.size() > longestPath) return FileError::NameTooLong;
-  return mkdir(path.c_str(), 0775) == 0 ? FileError::None : lastError();
+  return makeFolder(path) == 0 ? FileError::None : lastError();
+}
+
+bool FileService::createFolders(const std::string& path) {
+  if (exists(path)) return true;
+  return !isVolumeRoot(path) && createFolders(paths::parent(path)) && createFolder(paths::parent(path), paths::name(path)) == FileError::None;
 }
 
 FileError FileService::createFile(const std::string& folder, const std::string& name) {
@@ -329,7 +376,7 @@ FileError FileService::rename(const std::string& path, const std::string& newNam
   if (target == path) return FileError::None;
   const bool onlyCaseDiffers = strcasecmp(target.c_str(), path.c_str()) == 0;
   if (!onlyCaseDiffers && exists(target)) return FileError::AlreadyExists;
-  return ::rename(path.c_str(), target.c_str()) == 0 ? FileError::None : lastError();
+  return moveFile(path, target) == 0 ? FileError::None : lastError();
 }
 
 std::string FileService::unusedName(const std::string& folder, const std::string& name) const {
@@ -361,8 +408,8 @@ FileError FileService::removeTree(const std::string& path, Batch& batch, int dep
       const FileError childError = removeTree(paths::join(path, child), batch, depth + 1);
       if (childError != FileError::None) return childError;
     }
-    if (rmdir(path.c_str()) != 0) return lastError();
-  } else if (unlink(path.c_str()) != 0) {
+    if (removeFolder(path) != 0) return lastError();
+  } else if (removeFile(path) != 0) {
     return lastError();
   }
   ++batch.progress.itemsDone;
@@ -392,10 +439,10 @@ FileError FileService::copyFile(const std::string& source, const std::string& ta
     if (result == FileError::None && (output.position() != input.size() || !output.flush())) result = FileError::Failed;
   }
   if (result == FileError::None) {
-    unlink(target.c_str());
-    if (::rename(temporary.c_str(), target.c_str()) != 0) result = lastError();
+    removeFile(target);
+    if (moveFile(temporary, target) != 0) result = lastError();
   }
-  if (result != FileError::None) unlink(temporary.c_str());
+  if (result != FileError::None) removeFile(temporary);
   return result;
 }
 
@@ -439,8 +486,8 @@ FileError FileService::copyTree(const std::string& source, const std::string& re
   if (error != FileError::None || skip) return error;
 
   if (removeSource && !merge && volumeOf(source) == volumeOf(target)) {
-    if (!item.isFolder) unlink(target.c_str());
-    if (::rename(source.c_str(), target.c_str()) != 0) return lastError();
+    if (!item.isFolder) removeFile(target);
+    if (moveFile(source, target) != 0) return lastError();
     ++batch.progress.itemsDone;
     batch.progress.bytesDone += item.size;
     return FileError::None;
@@ -448,12 +495,12 @@ FileError FileService::copyTree(const std::string& source, const std::string& re
 
   if (!item.isFolder) {
     error = copyFile(source, target, batch);
-    if (error == FileError::None && removeSource && unlink(source.c_str()) != 0) error = lastError();
+    if (error == FileError::None && removeSource && removeFile(source) != 0) error = lastError();
     ++batch.progress.itemsDone;
     return error;
   }
 
-  if (!merge && mkdir(target.c_str(), 0775) != 0) return lastError();
+  if (!merge && makeFolder(target) != 0) return lastError();
   std::vector<std::string> children;
   {
     Folder directory(source);
@@ -465,7 +512,7 @@ FileError FileService::copyTree(const std::string& source, const std::string& re
     if (error != FileError::None) return error;
   }
   // Fails harmlessly when a skipped file is still inside.
-  if (removeSource) rmdir(source.c_str());
+  if (removeSource) removeFolder(source);
   ++batch.progress.itemsDone;
   return FileError::None;
 }
@@ -529,21 +576,25 @@ FileError FileService::eraseVolume(const std::string& root, FileProgress& progre
 OpenFile FileService::open(const std::string& path, bool forWriting) {
   OpenFile file;
   if (!isAvailable(path)) return file;
-  const int descriptor = ::open(path.c_str(), forWriting ? O_WRONLY | O_CREAT | O_TRUNC : O_RDONLY, 0664);
-  if (descriptor < 0) return file;
+  file.usesFlash = isOnFlash(path);
+  struct stat status = {};
+  file.descriptor = calling(file.usesFlash, [&] {
+    const int descriptor = ::open(path.c_str(), forWriting ? O_WRONLY | O_CREAT | O_TRUNC : O_RDONLY, 0664);
+    if (descriptor >= 0 && !forWriting) fstat(descriptor, &status);
+    return descriptor;
+  });
+  if (!file) return file;
   file.service = this;
   file.path = path;
-  file.descriptor = descriptor;
-  struct stat status = {};
-  if (!forWriting && fstat(descriptor, &status) == 0) file.length = static_cast<uint32_t>(status.st_size);
-  if (paths::isInside(path, SdCard::mountPoint)) ++openCardFiles;
+  file.length = static_cast<uint32_t>(status.st_size);
+  if (!file.usesFlash) ++openCardFiles;
   return file;
 }
 
 FileError FileService::read(const std::string& path, LargeVector<char>& content, size_t limit) {
   if (!isAvailable(path)) return FileError::NoVolume;
   // Finishes a swap that a power cut interrupted between its two renames.
-  if (!exists(path) && exists(path + backupSuffix)) ::rename((path + backupSuffix).c_str(), path.c_str());
+  if (!exists(path) && exists(path + backupSuffix)) moveFile(path + backupSuffix, path);
   OpenFile file = open(path);
   if (!file) return FileError::NotFound;
   if (file.size() > limit) return FileError::TooLarge;
@@ -553,6 +604,11 @@ FileError FileService::read(const std::string& path, LargeVector<char>& content,
     return FileError::TooLarge;
   }
   return file.read(content.data(), content.size()) == content.size() ? FileError::None : FileError::Failed;
+}
+
+FileError FileService::remove(const std::string& path) {
+  if (!isAvailable(path)) return FileError::NoVolume;
+  return removeFile(path) == 0 ? FileError::None : lastError();
 }
 
 FileError FileService::replaceContent(const std::string& path, const char* data, size_t length) {
@@ -569,16 +625,16 @@ FileError FileService::replaceContent(const std::string& path, const std::functi
     if (!write(file) || !file.flush()) {
       const FileError error = errno == ENOSPC || errno == 0 ? FileError::NoSpace : FileError::Failed;
       file.close();
-      unlink(temporary.c_str());
+      removeFile(temporary);
       return error;
     }
   }
   // LittleFS replaces atomically. FAT refuses to rename onto an existing file and needs the extra step.
-  if (::rename(temporary.c_str(), path.c_str()) == 0) return FileError::None;
+  if (moveFile(temporary, path) == 0) return FileError::None;
   const std::string backup = path + backupSuffix;
-  unlink(backup.c_str());
-  if (::rename(path.c_str(), backup.c_str()) != 0 || ::rename(temporary.c_str(), path.c_str()) != 0) return lastError();
-  unlink(backup.c_str());
+  removeFile(backup);
+  if (moveFile(path, backup) != 0 || moveFile(temporary, path) != 0) return lastError();
+  removeFile(backup);
   return FileError::None;
 }
 

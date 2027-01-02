@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "../../core/Log.h"
+
 namespace cyborg {
 
 namespace {
@@ -51,9 +53,23 @@ std::string formatScore(ScoreKind kind, int score) {
   return "";
 }
 
-std::string Game::asset(const char* fileName, const char* builtIn) const {
-  const std::string own = services->readAsset ? services->readAsset(fileName) : "";
-  return own.empty() ? builtIn : own;
+void Game::loadAsset(const char* fileName, const std::function<bool(const std::string&)>& accept) const {
+  for (const AssetPlace place : {AssetPlace::Card, AssetPlace::Internal, AssetPlace::Firmware}) {
+    const std::string text = services->readAsset(fileName, place);
+    if (text.empty()) continue;
+    if (accept(text)) return;
+    logWarning("games", "%s in place %d cannot be used", fileName, static_cast<int>(place));
+  }
+}
+
+std::vector<std::string> Game::levelsIn(const std::string& text) {
+  std::vector<std::string> parts;
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find("---", at), text.size()), next = text.find('\n', end);
+    parts.push_back(text.substr(at, end - at));
+    at = next == std::string::npos ? text.size() : next + 1;
+  }
+  return parts;
 }
 
 void Game::drawHud(Painter& painter, const std::string& left, const std::string& right, uint16_t color) const {

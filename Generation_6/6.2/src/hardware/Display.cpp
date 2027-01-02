@@ -113,11 +113,15 @@ void Display::sleep() {
   asleep = true;
 }
 
-void Display::wake() {
+void Display::wake(const std::function<void()>& prepare) {
+  {
+    LockGuard guard(panelMutex);
+    if (!asleep || !panel) return;
+    bus->sendCommand(sleepOutCommand);
+    sleepMs(sleepOutMs);
+  }
+  if (prepare) prepare();  // Without the lock, because the display task needs it to draw.
   LockGuard guard(panelMutex);
-  if (!asleep || !panel) return;
-  bus->sendCommand(sleepOutCommand);
-  sleepMs(sleepOutMs);
   bus->sendCommand(displayOnCommand);
   asleep = false;
   writeBrightness(brightness);

@@ -41,8 +41,8 @@ void ClockPage::build() {
     });
   });
   sync = ui::listRow(list, icons::sync, "Sync now", " ", [this] {
-    if (system().wifi.isConnected()) {
-      system().time.startNetworkSync();
+    if (system().wifi.isAvailable()) {
+      system().wifi.syncTime();
     } else {
       system().shell.toast("Connect to Wi-Fi first");
     }
@@ -74,7 +74,7 @@ void ClockPage::showSync() {
   const TimeService& time = system().time;
   switch (time.syncState()) {
     case TimeSyncState::Never:
-      ui::setDetail(sync, system().wifi.isConnected() ? "Not synchronised yet" : "Needs Wi-Fi");
+      ui::setDetail(sync, system().wifi.timeSyncHint());
       break;
     case TimeSyncState::Running:
       ui::setDetail(sync, "Asking the time servers...");

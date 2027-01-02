@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 29 px
  * Bpp: 4
- * Opts: --bpp 4 --size 29 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_mono_29 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_mono_29.c --font /home/claude/work/fonts/jb/fonts/ttf/JetBrainsMono-Medium.ttf -r 0x20-0x7E,0xA0-0xFF,0x2013,0x2014,0x2018,0x2019,0x201C,0x201D,0x2022,0x2026,0x20AC,0x2212,0x221E,0x2264,0x2265,0x2248,0x2260,0x221A,0x222A,0x2229,0x2208,0x2205,0x03C0,0x03B8,0x0394,0x2190-0x2193,0x211D,0x00D7,0x00F7,0x2070,0x2074-0x2079,0x2080-0x2089,0x25CF,0x25CB,0x2219 --font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -r 0x221B,0x207B,0x207F --lv-fallback cyborg_icons_24
+ * Opts: --bpp 4 --size 29 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_mono_29 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_mono_29.c --font /home/claude/work/fonts/jb/fonts/ttf/JetBrainsMono-Medium.ttf -r 0x20-0x7E,0xA0-0xFF,0x2013,0x2014,0x2018,0x2019,0x201C,0x201D,0x2022,0x2026,0x20AC,0x2212,0x221E,0x2264,0x2265,0x2248,0x2260,0x221A,0x222A,0x2229,0x2208,0x2205,0x03C0,0x03B8,0x0394,0x2190-0x2193,0x211D,0x00D7,0x00F7,0x2070,0x2074-0x2079,0x2080-0x2089,0x25CF,0x25CB,0x2219 --font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -r 0x221B,0x207B,0x207F --lv-fallback cyborg_world_20
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -4870,7 +4870,7 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
 #endif
 };
 
-extern const lv_font_t cyborg_icons_24;
+extern const lv_font_t cyborg_world_20;
 
 
 /*-----------------
@@ -4896,7 +4896,7 @@ lv_font_t cyborg_mono_29 = {
 #endif
     .dsc = &font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
-    .fallback = &cyborg_icons_24,
+    .fallback = &cyborg_world_20,
 #endif
     .user_data = NULL,
 };

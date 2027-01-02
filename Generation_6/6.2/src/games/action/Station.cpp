@@ -9,18 +9,6 @@ constexpr float fieldOfView = 0.72f;  // Half the width of the view at distance 
 
 // # brick, H hull plates, R rock, T terminal; D door, L door that needs the key, K key, E exit; S start, looking right;
 // g guard, d drone, b brute; h health, a ammunition, s scatter gun, p plasma gun.
-constexpr const char* builtInMaps =
-    "####################\n#S....#......#.....#\n#.....#..g...D..h..#\n#.....D......#.....#\n#.....#......#######\n####D##..a...#.....#\n#......#####D#..g..#\n#..g...#.....#.....#\n#......D..g..D.....#\n#..h...#.....#..a..#\n"
-    "########..s..###D###\n#......#.....#.....#\n#..g...###D###..g..#\n#......D.....D.....#\n#..a...#..h..#....E#\n####################\n---\n"
-    "HHHHHHHHHHHHHHHHHHHHHH\nHS...H........H......H\nH....D..d..d..D..a...H\nH....H........H......H\nHHDHHHHHHDHHHHHHHDHHHH\nH.......H..H.........H\nH..g....H..H...g..g..H\nH.......D..D.........H\nH..h....H..H....s....H\nHHHHDHHHH..HHHHHDHHHHH\n"
-    "H......H....H........H\nH..K...H.dd.H...h....H\nH...g..H....H....g...H\nH......D....D........H\nHHHHHHHHHLHHHHHHHHHHHH\nH...a....g......g....H\nH..T..T..........h..EH\nHHHHHHHHHHHHHHHHHHHHHH\n---\n"
-    "RRRRRRRRRRRRRRRRRRRRRRRR\nRS......RRRRR.....RRRRRR\nR.......RRR....d...RRRRR\nR...a...D....RRR....RRRR\nRRR....RRR..RRRRR...h.RR\nRRRR..RRRR..RRRRRR....RR\nRRR....RRR...g.....d...R\nRR..g...RRRR.......RRR.R\n"
-    "RR......RRRRRR..RRRRRR.R\nRRR.h..RRR..p...RRRRR..R\nRRRR..RRRR......RRRR..RR\nRRR...RRRRRRD.RRRRR..RRR\nRR..g....RRR...b..R..RRR\nRR...........g....D..RRR\nRRRR....RRRR......R.a.RR\nRRRRRRRRRRRRRRREERRRRRRR\n---\n"
-    "HHHHHHHHHHHHHHHHHHHHHHHH\nHS.....H......H........H\nH......D..g...D...d..h.H\nH......H......H........H\nHHH.HHHHH.HHHHHHH.HHHHHH\nH..................d...H\nH.a..T..g...T...g..T...H\nH......................H\nHHHHDHHHHHHHDHHHHHHDHHHH\n"
-    "H.......H.......H......H\nH..b....H..K.b..H...p..H\nH.......H.......H......H\nH.h.....HHHHHHHHH......H\nHHHHLHHHHHHHHHHHHHHDHHHH\nH.....g.....b.....g....H\nH..a...............a..EH\nHHHHHHHHHHHHHHHHHHHHHHHH\n---\n"
-    "TTTTTTTTTTTTTTTTTTTTTTTT\nTS.........T...........T\nT....T.....D...d...d...T\nT..........T...........T\nTT..TTTTTTTTTTT.TTTTTTTT\nT........T......T......T\nT..h..g..T..b...D..aa..T\nT........D......T..p...T\n"
-    "TTTTDTTTTT......TTTTTTTT\nT.......TTTTDTTTTT.....T\nT.d...d.T.......TT.....T\nT.......D..b.b..D...h..T\nT..s....T.......TT.....T\nTTTTDTTTTTTTDTTTTTTDTTTT\nT..........bb.........ET\nT..h...g........g...a.ET\nTTTTTTTTTTTTTTTTTTTTTTTT\n";
-
 enum class Weapon : uint8_t { Pistol, Scatter, Plasma };
 struct WeaponInfo {
   const char* name;
@@ -42,17 +30,15 @@ class StationGame : public Game {
   void start() override {
     makeTextures();
     makeSprites();
-    maps.clear();
-    const std::string text = asset("maps.txt", builtInMaps);
-    for (size_t at = 0; at < text.size();) {
-      const size_t end = text.find("---", at);
-      const TileMap parsed = TileMap::fromText(text.substr(at, end == std::string::npos ? std::string::npos : end - at));
-      if (parsed.width() > 4 && parsed.height() > 4) maps.push_back(parsed);
-      if (end == std::string::npos) break;
-      at = text.find('\n', end);
-      if (at == std::string::npos) break;
-      ++at;
-    }
+    loadAsset("maps.txt", [this](const std::string& text) {
+      maps.clear();
+      for (const std::string& part : levelsIn(text)) {
+        const TileMap parsed = TileMap::fromText(part);
+        int x, y;
+        if (parsed.width() > 4 && parsed.height() > 4 && parsed.find('S', x, y)) maps.push_back(parsed);
+      }
+      return !maps.empty();
+    });
     depths.assign(static_cast<size_t>(width()), 0);
     health = 100;
     ammunition = 30;
@@ -603,7 +589,7 @@ const GameRegistration registration({"station", "Station Zero", icons::target, G
                                      "Hold the watch sideways. Drag on the left to walk and turn. Hold the right side to fire; sliding there turns too. A tap on the left also fires. Tap the "
                                      "weapon at the bottom to change it. Doors open by themselves, but some need a key card. The green chequered wall leads to the next deck. In the settings, tilting the "
                                      "watch can do the turning.",
-                                     ScoreKind::Points, {true, 2}, true, true, {{"control", "Turning", {"Drag", "Drag and tilt"}}}, [] { return std::make_unique<StationGame>(); }});
+                                     ScoreKind::Points, {true, 2}, true, true, {{"control", "Turning", {"Drag", "Drag and tilt"}}}, [] { return std::make_unique<StationGame>(); }, nullptr, {26, 0.6f}});
 
 }  // namespace
 

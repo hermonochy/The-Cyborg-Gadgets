@@ -227,7 +227,7 @@ class LastLightGame : public Game {
     }
     stick.update(touch(), {0, 0, static_cast<float>(width()), static_cast<float>(height())});
     Vec2 way = stick.value();
-    if (option("control") == 1) way = Vec2{tilt().steer(), -tilt().pull()}.limited(1);
+    if (option("control") == 1) way = tilt().lean();
     if (way.length() > 0.2f) heading = way.normalized();
     hero += way * (118 * (1 + 0.12f * static_cast<float>(levels[Boots])) * dt);
     hero = {std::clamp(hero.x, 14.0f, worldSize - 14), std::clamp(hero.y, 14.0f, worldSize - 14)};

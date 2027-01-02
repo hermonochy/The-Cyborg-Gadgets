@@ -62,12 +62,16 @@ struct GameInfo {
   const char* controls;     // How to play, in a few sentences.
   ScoreKind scoreKind = ScoreKind::Points;
   GameView view = {};
-  bool usesTilt = false;    // Adds the sensitivity settings.
+  bool usesTilt = false;    // Adds the settings of the tilt control.
   bool canSave = false;     // Its session is kept when the player leaves.
   std::vector<GameOption> options = {};
   std::function<std::unique_ptr<Game>()> create;
   const char* scoredBy = nullptr;  // The key of an option, such as the track, whose choices each have their own scores.
+  TiltProfile tilt = {};
 };
+
+// Where a game looks for its levels, in this order.
+enum class AssetPlace : uint8_t { Card, Internal, Firmware };
 
 // What the framework provides to a running game.
 struct GameServices {
@@ -78,7 +82,7 @@ struct GameServices {
   GameAudio* audio = nullptr;
   GameRandom random;
   std::function<int(const char* key)> option;
-  std::function<std::string(const char* fileName)> readAsset;  // Empty when the card has no such file.
+  std::function<std::string(const char* fileName, AssetPlace place)> readAsset;  // Empty when there is no such file.
 };
 
 // Base class of all games. The framework calls start(), then update() at a fixed rate and draw() for each picture.
@@ -109,8 +113,10 @@ class Game {
   GameAudio& audio() { return *services->audio; }
   GameRandom& random() { return services->random; }
   int option(const char* key) const { return services->option(key); }
-  // A text file from the card's folder Games/<id>, so that players can add their own levels, or else the built-in text.
-  std::string asset(const char* fileName, const char* builtIn) const;
+  // A text file from the folder Games/<id>. The player's own on the card comes first, then the one on internal storage and
+  // finally the one in the firmware, until accept() can use one.
+  void loadAsset(const char* fileName, const std::function<bool(const std::string& text)>& accept) const;
+  static std::vector<std::string> levelsIn(const std::string& text);  // The parts between lines that begin with "---".
 
   void setScore(int value) { points = value; }
   void addScore(int amount) { points += amount; }

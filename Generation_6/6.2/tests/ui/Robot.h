@@ -21,8 +21,10 @@ bool waitFor(const std::function<bool()>& condition, int longestMs = 5000);
 void turn(cyborg::ScreenOrientation orientation);  // Holds the watch with that edge up.
 
 void tap(int x, int y);  // Positions count in the picture as it is seen, however the watch is held.
+void tapTwice(int x, int y);
 void hold(int x, int y, int milliseconds = 700);
 void drag(int fromX, int fromY, int toX, int toY, int milliseconds = 200);
+void carry(int fromX, int fromY, int toX, int toY);  // Holds first until it can be moved.
 bool tapText(const std::string& text, int occurrence = 0);  // Scrolls to it when needed. False when it is not there.
 bool holdText(const std::string& text);
 void tapObject(lv_obj_t* object);
@@ -37,5 +39,6 @@ void home();
 void screenshot(const std::string& name);  // To the folder in CYBORG_SCREENSHOTS, when set.
 
 size_t interfaceMemory();  // Bytes in use on LVGL's heap.
+size_t otherMemory();      // Bytes in use elsewhere, known when the address sanitizer is on.
 
 }  // namespace robot

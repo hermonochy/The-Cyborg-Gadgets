@@ -4,6 +4,7 @@
 
 #include "../core/EventBus.h"
 #include "../hardware/Imu.h"
+#include "AttitudeFilter.h"
 #include "MotionGestures.h"
 #include "OrientationFilter.h"
 #include "SettingsService.h"
@@ -13,6 +14,14 @@ namespace cyborg {
 struct MotionSample {
   Vector3 acceleration;  // g, corrected by the calibration
   Vector3 rotation;      // degrees per second, corrected by the calibration
+};
+
+// How the watch is held, worked out from both halves of the sensor a hundred times a second.
+struct Attitude {
+  Vec3 up;                 // Which way is up, in the sensor's axes.
+  bool isKnown = false;
+  bool isSteady = false;   // The watch is not being moved right now.
+  bool isSettled = false;  // The estimate has become reliable since the sensor was switched on.
 };
 
 // The IMU stays off unless an application streams it or motion may wake the screen.
@@ -40,6 +49,7 @@ class MotionService {
 
   [[nodiscard]] Stream stream();
   MotionSample latest() const;
+  Attitude attitude() const;
 
   // While watched, EventType::OrientationSensed tells which edge is up. Uses the accelerometer alone, ten times a second.
   void watchOrientation(bool watched);
@@ -67,6 +77,8 @@ class MotionService {
   Signal work;
   mutable Mutex sampleMutex;
   MotionSample current;
+  Attitude currentAttitude;
+  AttitudeFilter attitudeFilter;
   Vector3 accelerationOffset;
   Vector3 rotationOffset;
   GestureDetector detector;

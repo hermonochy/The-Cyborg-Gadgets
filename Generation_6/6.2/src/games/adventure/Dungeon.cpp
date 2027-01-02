@@ -301,7 +301,7 @@ class DungeonGame : public Game {
     }
     stick.update(touch(), {0, 0, static_cast<float>(width()), static_cast<float>(height())});
     Vec2 way = stick.value();
-    if (option("control") == 1) way = Vec2{tilt().steer(), -tilt().pull()}.limited(1);
+    if (option("control") == 1) way = tilt().lean();
     if (way.length() > 0.2f) heading = way.normalized();
     const Vec2 speed = dashLeft > 0 ? heading * 470 : way * (108 + 3 * static_cast<float>(agility));
     Box box = {hero.x - 9, hero.y - 9, 18, 18};

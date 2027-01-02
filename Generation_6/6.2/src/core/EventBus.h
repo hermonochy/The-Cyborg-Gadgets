@@ -35,6 +35,10 @@ enum class EventType : uint8_t {
   OrientationSensed,     // value: ScreenOrientation, while something follows the watch.
   ButtonGesture,         // value: ButtonGesture, id: ButtonId.
   ScreenChanged,         // value: 1 when the display turned on.
+  DownloadsChanged,
+  LockChanged,           // The watch was locked or unlocked.
+  MailChanged,           // Folders, messages, unsent mail or the account.
+  ScriptChanged,         // A script has printed something, started or ended.
   Custom,                // Free for new applications: id identifies the application, value is its payload.
 };
 

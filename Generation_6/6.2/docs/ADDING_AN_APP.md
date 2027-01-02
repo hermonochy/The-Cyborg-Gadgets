@@ -1,5 +1,7 @@
 # Adding an application
 
+For something small, a Python script in `Scripts/Apps` may be enough: [SCRIPTING.md](SCRIPTING.md). This page is about applications in C++, which are part of the firmware.
+
 Put one `.cpp` file in `src/apps/`. Nothing else has to change: the constant at its end registers it with the launcher.
 
 This is [`WaterApp.cpp`](WaterApp.cpp), a complete application. Copy it to `src/apps/WaterApp.cpp` and build. The PC tests compile and run this same file.
@@ -123,7 +125,13 @@ const AppRegistration registration({"plotter", "Plotter", icons::graph, 210, [] 
                                     {{"gcode", FileKind::Text}}});
 ```
 
-An application that can also edit a type lists it in the registration's `editedTypes`; the file menu then offers *Edit*. `SaveAsPage` in `src/apps/files/` lets the user choose a folder and a name.
+An application that can also edit a type lists it in the registration's `editedTypes`; the file menu then offers *Edit*. `SaveAsPage` in `src/apps/files/` lets the user choose a folder and a name, `PickFilePage` a file that is there.
+
+**Traces:** an application that remembers what was looked at should be able to forget it. The registration's last entry, `eraseTraces`, runs when the user chooses *Settings > Privacy > Erase traces*, while the application is closed:
+
+```cpp
+{}, {}, [](System& system) { system.store.erase("plotter-recent"); }
+```
 
 **The internet**, with certificates checked, limits on size and time, and cancelling when the page closes:
 
@@ -132,6 +140,8 @@ HttpRequest wanted;
 wanted.url = "https://example.com/data.json";
 request = system().web.get(wanted, [this](const WebResponse& response) { show(response); });  // Keep request in a member.
 ```
+
+`request.body` and `request.headers` make it a POST or add headers; `web.stream()` hands over the data while it arrives; `downloads.start()` saves a file in the background. A link opens in the browser with `system().apps.openOnTop("browser", {.text = address})`.
 
 **Asking the user:** `ui::dialogs::` has `confirm`, `choose`, `pick`, `enterText`, `enterNumber`, `enterTime`, `enterDuration`, `enterDate`, `message` and `Progress`.
 

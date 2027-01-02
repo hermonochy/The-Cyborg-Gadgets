@@ -670,7 +670,7 @@ const GameRegistration registration({"space", "Long Way Up", icons::satellite, G
                                      "less than 9 m/s, upright. Coming home, the parachute opens by itself.",
                                      ScoreKind::Points, {}, true, true,
                                      {{"mission", "Mission", {"Launch", "Docking", "Moon landing", "Explore"}}, {"control", "Turning", {"Touch", "Touch and tilt"}}, {"system", "Explore", {"Home", "A new system"}}},
-                                     [] { return std::make_unique<SpaceGame>(); }, "mission"});
+                                     [] { return std::make_unique<SpaceGame>(); }, "mission", {26, 0.6f}});
 
 }  // namespace
 

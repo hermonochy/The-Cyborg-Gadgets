@@ -5,8 +5,8 @@
 
 namespace cyborg {
 
-void Scheduler::add(NextDeadline nextDeadline, Action action, bool wakesDevice) {
-  entries.push_back({std::move(nextDeadline), std::move(action), wakesDevice});
+void Scheduler::add(NextDeadline nextDeadline, Action action, Wakes wakes) {
+  entries.push_back({std::move(nextDeadline), std::move(action), wakes});
   stale = true;
 }
 
@@ -32,11 +32,11 @@ int64_t Scheduler::nextDeadline(int64_t nowUtcMs) {
   return earliest;
 }
 
-int64_t Scheduler::nextWake(int64_t nowUtcMs) {
+int64_t Scheduler::nextWake(int64_t nowUtcMs, bool isDeepSleep) {
   refresh(nowUtcMs);
   int64_t earliest = noDeadline;
   for (const Entry& entry : entries) {
-    if (entry.wakesDevice) earliest = std::min(earliest, entry.deadline);
+    if (entry.wakes == Wakes::AnySleep || (entry.wakes == Wakes::LightSleep && !isDeepSleep)) earliest = std::min(earliest, entry.deadline);
   }
   return earliest;
 }

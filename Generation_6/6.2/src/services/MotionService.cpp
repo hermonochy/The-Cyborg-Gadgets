@@ -4,12 +4,15 @@
 
 #include <cmath>
 
+#include "../core/Log.h"
+
 namespace cyborg {
 
 namespace {
 
 constexpr TaskConfig motionTask{"motion", 4096, 3, Core::System};
 constexpr uint32_t samplePeriodMs = 20;
+constexpr uint32_t streamPeriodMs = 10;
 constexpr uint32_t orientationPeriodMs = 100;
 constexpr uint32_t confirmForMs = 900;
 constexpr int calibrationSamples = 50;
@@ -46,7 +49,7 @@ void MotionService::begin() {
     if (preferences.getBytesLength("gyro") == sizeof(Vector3)) preferences.getBytes("gyro", &rotationOffset, sizeof(Vector3));
     preferences.end();
   }
-  startTask(motionTask, [this] { run(); });
+  if (!startTask(motionTask, [this] { run(); })) logError("motion", "tilt and gestures will not work");
 }
 
 MotionService::Stream MotionService::stream() {
@@ -58,6 +61,11 @@ MotionService::Stream MotionService::stream() {
 MotionSample MotionService::latest() const {
   LockGuard guard(sampleMutex);
   return current;
+}
+
+Attitude MotionService::attitude() const {
+  LockGuard guard(sampleMutex);
+  return currentAttitude;
 }
 
 void MotionService::armWake(bool armed) {
@@ -124,19 +132,32 @@ void MotionService::run() {
       continue;
     }
     detector.reset();
-    while (streams > 0) {
+    attitudeFilter.reset();
+    int64_t readAtUs = uptimeUs();
+    for (bool isEven = true; streams > 0; isEven = !isEven) {
       MotionSample sample;
       if (readCorrected(sample)) {
+        // The task may be held up, so the time between two readings is measured and not assumed.
+        const int64_t now = uptimeUs();
+        attitudeFilter.feed({sample.acceleration.x, sample.acceleration.y, sample.acceleration.z}, {sample.rotation.x, sample.rotation.y, sample.rotation.z}, static_cast<float>(now - readAtUs) / 1e6f);
+        readAtUs = now;
         {
           LockGuard guard(sampleMutex);
           current = sample;
+          currentAttitude = {attitudeFilter.up(), attitudeFilter.isKnown(), attitudeFilter.isSteady(), attitudeFilter.isSettled()};
         }
-        noteOrientation(sample.acceleration);
-        const MotionGesture gesture = detector.sample(sample.acceleration, uptimeMs());
-        if (gesture != MotionGesture::None) events.post({EventType::MotionGesture, static_cast<int>(gesture)});
+        if (isEven) {
+          noteOrientation(sample.acceleration);
+          const MotionGesture gesture = detector.sample(sample.acceleration, uptimeMs());
+          if (gesture != MotionGesture::None) events.post({EventType::MotionGesture, static_cast<int>(gesture)});
+        }
       }
-      sleepMs(samplePeriodMs);
+      sleepMs(streamPeriodMs);
     }
+    const Vec3 error = attitudeFilter.gyroscopeError();
+    logInfo("motion", "gyroscope rests at %.1f %.1f %.1f degrees per second, trust %.1f", static_cast<double>(error.x), static_cast<double>(error.y), static_cast<double>(error.z), static_cast<double>(attitudeFilter.gyroscopeShare()));
+    LockGuard guard(sampleMutex);
+    currentAttitude = {};
   }
 }
 

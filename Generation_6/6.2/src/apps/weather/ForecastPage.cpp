@@ -79,7 +79,7 @@ void ForecastPage::refresh(bool isForced) {
   showStatus();
   HttpRequest wanted;
   const WeatherPlace place = state.places[state.shownPlace];
-  wanted.url = forecastUrl(place);
+  wanted.url = forecastUrl(place, system().settings.get().preciseWeather);
   wanted.largestBody = largestAnswer;
   request = system().web.get(wanted, [this, place](const WebResponse& response) {
     isLoading = false;

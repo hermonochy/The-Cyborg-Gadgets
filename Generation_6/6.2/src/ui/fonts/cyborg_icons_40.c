@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 40 px
  * Bpp: 4
- * Opts: --bpp 4 --size 40 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_icons_40 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_icons_40.c --font /tmp/tmplesdkhhq/icons.ttf -r 0xEA60=>0xE028,0xED45=>0xE039,0xED46=>0xE038,0xEB55=>0xE02C,0xEA5E=>0xE02D,0xEA25=>0xE077,0xEA16=>0xE078,0xEA19=>0xE075,0xEA1F=>0xE076
+ * Opts: --bpp 4 --size 40 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_icons_40 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_icons_40.c --font /tmp/tmps7qgpvzr/icons.ttf -r 0xEA60=>0xE028,0xED45=>0xE039,0xED46=>0xE038,0xEB55=>0xE02C,0xEA5E=>0xE02D,0xEA25=>0xE077,0xEA16=>0xE078,0xEA19=>0xE075,0xEA1F=>0xE076
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

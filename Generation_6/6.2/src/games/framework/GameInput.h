@@ -73,41 +73,54 @@ class VirtualButton {
   bool down = false;
 };
 
-struct TiltSettings {
-  float sensitivity = 1;  // 1 reaches full deflection at 25 degrees.
-  float deadZone = 0.08f;
-  bool invertsPitch = false;
+// What suits a game: how far to tilt for everything it has, and how fine the middle is.
+struct TiltProfile {
+  float fullDegrees = 24;
+  float fineness = 0.4f;   // 0 answers evenly; 1 is very gentle around the middle.
 };
 
-// Turns the way the watch is held into two smooth control axes, measured from the position it had when the game
-// started. The gyroscope follows quick movements; the accelerometer keeps it from drifting away.
+// What suits the player.
+struct TiltSettings {
+  float sensitivity = 1;
+  float deadZone = 0.08f;  // Of the full tilt.
+  float smoothness = 1;    // Less follows the hand more directly, more hides its trembling.
+  bool invertsSteer = false;
+  bool invertsPitch = false;
+  TiltProfile profile;
+};
+
+// Turns the way the watch is held into two smooth control axes, measured from a neutral position. That is how it is held
+// when the game starts, taken once the hand has come to rest. Going on after a pause keeps it unless the watch is held
+// quite differently by then. Which edge is up does not matter.
 class TiltControl {
  public:
   void begin(MotionService& service, ScreenOrientation orientation, const TiltSettings& chosen);
+  void begin(ScreenOrientation orientation, const TiltSettings& chosen);  // Without a sensor; follow() then says how it is held.
   void stop() { stream.reset(); }
   bool isActive() const { return motion != nullptr; }
-  void calibrate() { calibrationLeft = calibrationSamples; }  // Takes the present position as neutral.
-  bool isCalibrating() const { return calibrationLeft > 0; }
+  void calibrate();                                        // Takes a new neutral position as soon as the hand rests.
+  bool isCalibrating() const { return isWaiting; }
 
   void update(float dt);
-  void feed(const Vector3& accelerationG, const Vector3& degreesPerSecond, float dt);  // Used by update() and by tests.
+  void follow(const Attitude& attitude, float dt);
 
-  float steer() const { return axes.x; }  // -1 to 1; positive with the right side lowered.
-  float pull() const { return axes.y; }   // -1 to 1; positive with the top edge raised.
+  float steer() const { return axes.x; }                   // -1 to 1; positive with the right side lowered.
+  float pull() const { return axes.y; }                    // -1 to 1; positive with the top edge raised.
+  Vec2 lean() const { return Vec2{axes.x, axes.y}.limited(1); }  // The way a ball would roll on the screen; y points down.
 
  private:
-  static constexpr int calibrationSamples = 12;
+  void startWaiting();
   float shaped(float angle) const;
 
   MotionService* motion = nullptr;
   MotionService::Stream stream;
   TiltSettings settings;
-  Vec3 screenRight{0, 1, 0}, screenUp{1, 0, 0};
-  Vec3 upwards;  // Which way is up, in the sensor's axes.
-  bool hasEstimate = false;
-  int calibrationLeft = calibrationSamples;
-  Vec2 neutral;  // Roll and pitch in radians.
-  Vec2 neutralSum;
+  Vec3 screenRight{0, 1, 0};
+  bool isWaiting = true, hasNeutral = false;
+  float waitedFor = 0, gatheredFor = 0;
+  Vec3 gathered;
+  Vec3 neutral{0, 0, -1}, neutralRight{0, 1, 0}, neutralUp{1, 0, 0};  // Three directions at right angles.
+  Vec2 speed;                                              // Of the axes, to tell a movement from trembling.
   Vec2 axes;
 };
 

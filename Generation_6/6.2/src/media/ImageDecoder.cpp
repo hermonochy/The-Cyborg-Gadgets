@@ -8,22 +8,26 @@
 
 #include "../core/Rtos.h"
 #include "ByteOrder.h"
+#include "JpegReader.h"
+#include "PngReader.h"
+#include "SvgDecoder.h"
 
 namespace cyborg {
 
 namespace {
 
-constexpr int jpegProgressiveScale = 8;
 constexpr size_t bitmapHeaderBytes = 54;
+constexpr size_t largestDrawing = 1024 * 1024;
 constexpr uint32_t bitmapBitFields = 3;
 constexpr int widestImage = 16000;
 constexpr int widestPng = 2048;  // Set by PNG_MAX_BUFFERED_PIXELS in build_opt.h.
 
 struct DecodeContext {
-  OpenFile file;
+  ByteSource& file;
   DecodedImage& image;
   const std::atomic<bool>& cancelled;
   size_t maximumPixels;
+  uint16_t background;
 };
 
 bool reserve(DecodedImage& image, int width, int height) {
@@ -78,7 +82,7 @@ class LineReducer {
 // The libraries read through C callbacks that carry the file as an opaque handle.
 template <typename LibraryFile>
 int32_t readFile(LibraryFile* file, uint8_t* buffer, int32_t length) {
-  auto* source = static_cast<OpenFile*>(file->fHandle);
+  auto* source = static_cast<ByteSource*>(file->fHandle);
   const size_t received = source->read(buffer, static_cast<size_t>(std::max<int32_t>(0, length)));
   file->iPos += static_cast<int32_t>(received);
   return static_cast<int32_t>(received);
@@ -87,7 +91,7 @@ int32_t readFile(LibraryFile* file, uint8_t* buffer, int32_t length) {
 template <typename LibraryFile>
 int32_t seekFile(LibraryFile* file, int32_t position) {
   if (position < 0) position = 0;
-  if (!static_cast<OpenFile*>(file->fHandle)->seek(static_cast<uint32_t>(position))) return -1;
+  if (!static_cast<ByteSource*>(file->fHandle)->seek(static_cast<uint32_t>(position))) return -1;
   file->iPos = position;
   return position;
 }
@@ -104,33 +108,20 @@ int placeJpegBlock(JPEGDRAW* block) {
   return context->cancelled ? 0 : 1;
 }
 
-ImageError decodeJpeg(DecodeContext& context) {
+// The library is quick, but does not know every kind.
+ImageError decodeCommonJpeg(DecodeContext& context) {
   void* memory = heap_caps_aligned_alloc(16, sizeof(JPEGDEC), MALLOC_CAP_SPIRAM);
   if (!memory) return ImageError::NoMemory;
   const auto decoder = std::unique_ptr<JPEGDEC, HeapDeleter>(new (memory) JPEGDEC());
   if (!decoder->open(&context.file, static_cast<int>(context.file.size()), nullptr, readFile<JPEGFILE>, seekFile<JPEGFILE>, placeJpegBlock)) {
-    return ImageError::Damaged;
+    return ImageError::Unsupported;
   }
   DecodedImage& image = context.image;
   image.sourceWidth = decoder->getWidth();
   image.sourceHeight = decoder->getHeight();
-  image.isPreview = decoder->getJPEGType() == JPEG_MODE_PROGRESSIVE;
-  if (image.sourceWidth <= 0 || image.sourceHeight <= 0) return ImageError::Damaged;
-  switch (decoder->getOrientation()) {
-    case 3:
-      image.clockwiseDegrees = 180;
-      break;
-    case 6:
-      image.clockwiseDegrees = 90;
-      break;
-    case 8:
-      image.clockwiseDegrees = 270;
-      break;
-    default:
-      break;
-  }
+  if (image.sourceWidth <= 0 || image.sourceHeight <= 0 || decoder->getJPEGType() == JPEG_MODE_PROGRESSIVE) return ImageError::Unsupported;
 
-  int scale = image.isPreview ? jpegProgressiveScale : 1;
+  int scale = 1;
   while (scale < 8 && static_cast<size_t>(image.sourceWidth / scale) * (image.sourceHeight / scale) > context.maximumPixels) scale *= 2;
   const int width = (image.sourceWidth + scale - 1) / scale, height = (image.sourceHeight + scale - 1) / scale;
   if (static_cast<size_t>(width) * height > context.maximumPixels) return ImageError::TooLarge;
@@ -146,11 +137,24 @@ ImageError decodeJpeg(DecodeContext& context) {
   return succeeded ? ImageError::None : ImageError::Damaged;
 }
 
+ImageError decodeJpeg(DecodeContext& context) {
+  JpegReader reader(context.file, context.cancelled);
+  const ImageError error = reader.begin();
+  if (error != ImageError::None) return error;
+  context.image.clockwiseDegrees = reader.info().clockwiseDegrees;
+  if (reader.info().isCommon && context.file.seek(0)) {
+    const ImageError common = decodeCommonJpeg(context);
+    if (common != ImageError::Unsupported && common != ImageError::Damaged) return common;
+  }
+  return decodeJpegWith(reader, context.image, context.cancelled, context.maximumPixels);
+}
+
 struct PngTarget {
   DecodeContext& context;
   PNG& decoder;
   LineReducer reducer;
   LargeVector<uint16_t> line;
+  uint32_t background;
 };
 
 ImageError decodePng(DecodeContext& context) {
@@ -166,15 +170,15 @@ ImageError decodePng(DecodeContext& context) {
   image.sourceHeight = static_cast<int>(readBig32(header + 20));
   const uint8_t bitDepth = header[24], interlaceMethod = header[28];
   if (image.sourceWidth <= 0 || image.sourceHeight <= 0) return ImageError::Damaged;
-  if (interlaceMethod != 0 || bitDepth == 16) return ImageError::Unsupported;
-  if (image.sourceWidth > widestPng) return ImageError::TooLarge;
+  // What the library cannot do is rare, so it goes the slower way.
+  if (interlaceMethod != 0 || bitDepth == 16 || image.sourceWidth > widestPng) return decodeAnyPng(context.file, image, context.cancelled, context.maximumPixels, context.background);
 
-  static thread_local OpenFile* source;  // open() has no parameter for the caller's data.
+  static thread_local ByteSource* source;  // open() has no parameter for the caller's data.
   source = &context.file;
   const auto drawLine = [](PNGDRAW* row) -> int {
     breathe();
     auto* target = static_cast<PngTarget*>(row->pUser);
-    target->decoder.getLineAsRGB565(row, target->line.data(), PNG_RGB565_LITTLE_ENDIAN, 0x000000);
+    target->decoder.getLineAsRGB565(row, target->line.data(), PNG_RGB565_LITTLE_ENDIAN, target->background);
     target->reducer.add(row->y, target->line.data());
     return target->context.cancelled ? 0 : 1;
   };
@@ -189,7 +193,9 @@ ImageError decodePng(DecodeContext& context) {
 
   const int factor = wholeReduction(image.sourceWidth, image.sourceHeight, context.maximumPixels);
   if (!reserve(image, std::max(1, image.sourceWidth / factor), std::max(1, image.sourceHeight / factor))) return ImageError::NoMemory;
-  PngTarget target{context, *decoder, LineReducer(image, factor), LargeVector<uint16_t>(image.sourceWidth + 8)};
+  const uint32_t behind = context.background;
+  PngTarget target{context, *decoder, LineReducer(image, factor), LargeVector<uint16_t>(image.sourceWidth + 8),
+                   (behind >> 11) * 255 / 31 | (behind >> 5 & 63) * 255 / 63 << 8 | (behind & 31) * 255 / 31 << 16};
   const int result = decoder->decode(&target, 0);
   if (context.cancelled) return ImageError::Cancelled;
   return result == PNG_SUCCESS ? ImageError::None : result == PNG_UNSUPPORTED_FEATURE ? ImageError::Unsupported : ImageError::Damaged;
@@ -197,7 +203,7 @@ ImageError decodePng(DecodeContext& context) {
 
 ImageError decodeBitmap(DecodeContext& context) {
   uint8_t header[bitmapHeaderBytes];
-  OpenFile& file = context.file;
+  ByteSource& file = context.file;
   if (file.read(header, sizeof(header)) != sizeof(header)) return ImageError::Damaged;
   DecodedImage& image = context.image;
   const uint32_t pixelStart = readLittle32(header + 10), headerSize = readLittle32(header + 14);
@@ -256,9 +262,24 @@ ImageError decodeBitmap(DecodeContext& context) {
   return ImageError::None;
 }
 
+ImageError decodeFirstFrame(DecodeContext& context, std::unique_ptr<AnimatedImage> picture) {
+  if (!picture) return ImageError::Damaged;
+  uint32_t milliseconds;
+  if (!picture->next(milliseconds)) return ImageError::Damaged;
+  if (context.cancelled) return ImageError::Cancelled;
+  DecodedImage& image = context.image;
+  image.width = picture->width();
+  image.height = picture->height();
+  image.sourceWidth = picture->sourceWidth();
+  image.sourceHeight = picture->sourceHeight();
+  image.isAnimated = picture->hasSeveralFrames();
+  image.pixels = picture->takePixels();
+  return ImageError::None;
+}
+
 }  // namespace
 
-const char* const supportedImageExtensions[] = {"jpg", "jpeg", "png", "bmp", nullptr};
+const char* const supportedImageExtensions[] = {"jpg", "jpeg", "png", "gif", "webp", "bmp", nullptr};
 
 const char* describe(ImageError error) {
   switch (error) {
@@ -280,19 +301,47 @@ const char* describe(ImageError error) {
   return "";
 }
 
-ImageError decodeImage(FileService& files, const std::string& path, DecodedImage& image, const std::atomic<bool>& cancelled, size_t maximumPixels) {
-  DecodeContext context{files.open(path), image, cancelled, maximumPixels};
-  uint8_t signature[8];
-  if (!context.file || context.file.read(signature, sizeof(signature)) != sizeof(signature) || !context.file.seek(0)) return ImageError::NotFound;
+ImageError decodeImage(ByteSource& source, DecodedImage& image, const std::atomic<bool>& cancelled, const ImageOptions& options) {
+  DecodeContext context{source, image, cancelled, options.maximumPixels, options.background};
+  uint8_t signature[12] = {};
+  if (source.read(signature, sizeof(signature)) < 8 || !source.seek(0)) return ImageError::Damaged;
   static constexpr uint8_t pngSignature[] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+  const AnimationOptions animation{options.maximumPixels, options.background};
   try {
     if (signature[0] == 0xFF && signature[1] == 0xD8) return decodeJpeg(context);
     if (std::memcmp(signature, pngSignature, sizeof(pngSignature)) == 0) return decodePng(context);
     if (signature[0] == 'B' && signature[1] == 'M') return decodeBitmap(context);
+    if (looksLikeGif(signature, sizeof(signature))) return decodeFirstFrame(context, openGif(source, animation));
+    if (looksLikeWebp(signature, sizeof(signature))) return decodeFirstFrame(context, openWebp(source, animation));
+    if (options.drawingWidth > 0 && source.size() <= largestDrawing) {
+      LargeVector<char> text(source.size());
+      text.resize(source.read(text.data(), text.size()));
+      const std::string_view content(text.data(), text.size());
+      if (looksLikeSvg(content)) return decodeSvg(content, options.drawingWidth, options.drawingHeight, options, image, cancelled);
+    }
   } catch (const std::bad_alloc&) {
     return ImageError::NoMemory;
   }
   return ImageError::Unsupported;
+}
+
+ImageError decodeImage(FileService& files, const std::string& path, DecodedImage& image, const std::atomic<bool>& cancelled, size_t maximumPixels) {
+  FileSource source(files.open(path));
+  if (!source || source.size() == 0) return ImageError::NotFound;
+  ImageOptions options;
+  options.maximumPixels = maximumPixels;
+  return decodeImage(source, image, cancelled, options);
+}
+
+std::unique_ptr<AnimatedImage> openAnimation(ByteSource& source, const AnimationOptions& options) {
+  uint8_t signature[12] = {};
+  if (!source.seek(0) || source.read(signature, sizeof(signature)) < 8 || !source.seek(0)) return nullptr;
+  try {
+    if (looksLikeGif(signature, sizeof(signature))) return openGif(source, options);
+    if (looksLikeWebp(signature, sizeof(signature))) return openWebp(source, options);
+  } catch (const std::bad_alloc&) {
+  }
+  return nullptr;
 }
 
 }  // namespace cyborg

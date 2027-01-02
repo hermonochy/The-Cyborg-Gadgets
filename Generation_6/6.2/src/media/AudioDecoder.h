@@ -13,7 +13,7 @@ struct AudioInfo {
   uint8_t channels = 0;
   uint32_t durationMs = 0;
   uint32_t bitsPerSecond = 0;
-  std::string title;   // From ID3 tags; may be empty.
+  std::string title;   // From the tags; may be empty.
   std::string artist;
 };
 
@@ -21,7 +21,7 @@ struct AudioInfo {
 // To support another format, derive from this and add it to openAudio() and supportedAudioExtensions.
 class AudioDecoder {
  public:
-  static constexpr size_t maximumBlockFrames = 1152;
+  static constexpr size_t maximumBlockFrames = 2048;
 
   virtual ~AudioDecoder() = default;
   virtual bool open(OpenFile file) = 0;

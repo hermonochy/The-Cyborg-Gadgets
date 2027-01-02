@@ -10,16 +10,6 @@ constexpr int tile = 34;
 constexpr Vec2 corner{18, 56};
 
 // S is where the enemies come from, # the way, E the gate to defend. Towers stand on dots; r is rock, ~ water, t trees.
-constexpr const char* builtInMaps =
-    "Green Valley\n"
-    "S####......\n....#..###.\n.t..#..#.#.\n....#..#.#.\n....####.#.\nr........#.\n..########.\n..#....~~..\n..#...t~~..\n..########E\n---\n"
-    "Two Roads\n"
-    "S####.####S\n....#.#....\n.t..#.#..t.\n....###....\nr....#....r\n..####.....\n..#...~~~..\n..#...~~~..\n..#######..\n........##E\n---\n"
-    "The Spiral\n"
-    "S##########\n..........#\n.########.#\n.#......#.#\n.#.####.#.#\n.#.#..#.#.#\n.#.#.E#.#.#\n.#.#....#.#\n.#.######.#\n.##########\n---\n"
-    "Marshland\n"
-    "~~~S....~~~\n~..#..t...~\n...#####...\n.t.....#..r\n..~~~..#...\n..~~~###...\n.....#..~~.\nS#####..~~.\n.....#.....\n~~...#####E\n";
-
 enum class Kind : uint8_t { Bolt, Cannon, Frost, Spark, Ballista };
 struct TowerType {
   const char* name;
@@ -53,8 +43,7 @@ struct MapText {
 class GateGame : public Game {
  public:
   void start() override {
-    maps = parse(asset("maps.txt", builtInMaps));
-    if (maps.empty()) maps = parse(builtInMaps);
+    loadAsset("maps.txt", [this](const std::string& text) { return !(maps = parse(text)).empty(); });
     begin(option("map") % static_cast<int>(maps.size()));
     static constexpr int money[] = {260, 200, 160}, allowed[] = {25, 20, 12};
     gold = money[option("skill")];

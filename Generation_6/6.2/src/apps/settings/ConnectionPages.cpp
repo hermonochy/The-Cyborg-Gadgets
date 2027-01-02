@@ -25,7 +25,7 @@ std::string readable(const std::vector<uint8_t>& message) {
 void ConnectionPage::build() {
   addList();
   addRow(icons::wifi, "Wi-Fi", [this]() -> std::string {
-    return !system().wifi.isEnabled() ? "Off" : system().wifi.isConnected() ? system().wifi.linkInfo().name : "Not connected";
+    return !system().wifi.isEnabled() ? "Off" : system().wifi.isResting() ? "Resting until it is needed" : system().wifi.isConnected() ? system().wifi.linkInfo().name : "Not connected";
   }, [this] { system().apps.openOnTop("wifi"); });
   addToggle(icons::moon, "Wi-Fi off with screen", settings().wifiOffWithScreen, [](SystemSettings& s, int on) { s.wifiOffWithScreen = on; });
   ui::toggleRow(list, icons::bluetooth, "Bluetooth", settings().bluetoothEnabled, [this](bool on) { system().bluetooth.setEnabled(on); });
@@ -40,7 +40,7 @@ void ConnectionPage::build() {
       if (name.empty()) return;
       system().settings.change([&name](SystemSettings& s) { s.deviceName = name; });
       refreshDetails();
-      system().shell.toast("Used from the next time Wi-Fi or Bluetooth starts");
+      system().shell.toast("Gadgets see it. Networks only if you allow that under Privacy.");
     });
   });
 }
@@ -57,7 +57,10 @@ void GadgetsPage::build() {
   });
 }
 
+void GadgetsPage::onHide() { system().bluetooth.setWantsToBeFound(false); }
+
 void GadgetsPage::onShow() {
+  system().bluetooth.setWantsToBeFound(true);
   if (system().bluetooth.isReady() && system().bluetooth.devices().empty()) system().bluetooth.scan();
   rebuild();
 }
@@ -99,6 +102,7 @@ void GadgetsPage::rebuild() {
     if (!received.empty()) ui::sectionLabel(list, "Received");
     for (const std::string& text : received) ui::paragraph(list, text, fonts::monoSmall, colors::text);
   }
+  if (bluetooth.isVisible()) ui::paragraph(list, "Others can find this watch as \"" + settings().deviceName + "\" " + (settings().isAlwaysDiscoverable ? "at any time." : "while this page is open."), fonts::caption);
   lv_obj_t* heading = ui::row(list);
   ui::sectionLabel(heading, "Nearby");
   if (bluetooth.isScanning() || bluetooth.isConnecting()) ui::busySpinner(heading, 30);

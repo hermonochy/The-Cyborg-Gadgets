@@ -34,6 +34,7 @@ class BlockScaler {
  public:
   // The placement counts in the upright picture, after turning.
   void configure(int sourceWidth, int sourceHeight, int clockwiseDegrees, const Placement& placement);
+  bool usesRow(int y) const { return y >= 0 && y < static_cast<int>(rowSpans.size()) && rowSpans[static_cast<size_t>(y)].from < rowSpans[static_cast<size_t>(y)].to; }
   void place(const uint16_t* block, int x, int y, int width, int height, int stride, uint16_t* frame) const;
 
  private:

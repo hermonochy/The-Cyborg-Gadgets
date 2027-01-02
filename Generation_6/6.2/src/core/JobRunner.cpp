@@ -8,7 +8,9 @@
 namespace cyborg {
 
 bool JobRunner::begin() {
-  return startTask(config, [this] { run(); });
+  if (hasTask.exchange(true)) return true;
+  if (!startTask(config, [this] { run(); })) hasTask = false;
+  return hasTask;
 }
 
 void JobRunner::submit(Work work, Work whenDone) {
@@ -19,6 +21,7 @@ void JobRunner::submit(Work work, Work whenDone) {
     jobs.push_back({std::move(work), std::move(whenDone)});
   }
   signal.give();
+  begin();
 }
 
 void JobRunner::run() {

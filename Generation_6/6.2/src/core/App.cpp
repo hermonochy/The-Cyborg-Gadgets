@@ -167,4 +167,10 @@ void App::setVisible(bool visible) {
   if (!visible) onSuspend();
 }
 
+std::vector<FileType> fileTypes(const char* const* extensions, FileKind kind) {
+  std::vector<FileType> types;
+  for (; *extensions; ++extensions) types.push_back({*extensions, kind});
+  return types;
+}
+
 }  // namespace cyborg

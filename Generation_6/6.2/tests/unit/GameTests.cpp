@@ -56,7 +56,8 @@ TEST(savedGamesGoOnWhereTheyStopped) {
     GameBench other(info, 99);
     other.session.start();
     CHECK(other.session.load(saved.as<JsonObjectConst>()));
-    EQUAL(other.game().score(), bench.game().score());
+    // Some take the level up again from its beginning, with the score of that time.
+    EQUAL(other.game().score(), saved["score"].is<int>() ? saved["score"].as<int>() : bench.game().score());
     JsonDocument again;
     other.session.save(again.to<JsonObject>());
     if (measureJson(again) != measureJson(saved)) printf("  %s: %zu and %zu bytes\n", info.id, measureJson(saved), measureJson(again));
@@ -174,11 +175,11 @@ TEST(gameList) {
   }
 }
 
-// The files in sdcard/ are meant as a starting point for the player's own levels, so they must work.
-TEST(levelFilesForTheCardWork) {
+// The files in data/ are meant as a starting point for the player's own levels, so they must work from the card, too.
+TEST(levelFilesWork) {
   const std::pair<const char*, const char*> files[] = {{"breakout", "levels.txt"}, {"climber", "levels.txt"}, {"arena", "maps.txt"}, {"station", "maps.txt"}, {"circuit", "tracks.txt"}, {"gate", "maps.txt"}, {"marble", "levels.txt"}};
   for (const auto& [id, file] : files) {
-    std::ifstream stream(std::string(TEST_DATA) + "/../../sdcard/Games/" + id + "/" + file);
+    std::ifstream stream(std::string(TEST_DATA) + "/../../data/files/Games/" + id + "/" + file);
     std::stringstream content;
     content << stream.rdbuf();
     CHECK(content.str().size() > 200);
@@ -190,6 +191,6 @@ TEST(levelFilesForTheCardWork) {
     usual.playAtRandom(5);
     own.draw();
     usual.draw();
-    CHECK(own.pixels == usual.pixels);  // The same levels as those built in
+    CHECK(own.pixels == usual.pixels);  // The same levels as those in the firmware.
   }
 }

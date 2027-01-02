@@ -1,4 +1,7 @@
+#include <fstream>
+
 #include "../../src/games/framework/GameRecords.h"
+#include "../../src/services/BuiltInFiles.h"
 #include "../unit/Check.h"
 #include "Robot.h"
 
@@ -11,6 +14,11 @@ void openGame(const char* id) {
   arguments.text = id;
   robot::system().apps.open("games", arguments);
   robot::run(400);
+}
+
+void forget(const char* id) {
+  GameRecords(robot::system()).dropSession(*GameRegistration::find(id));
+  robot::run(300);  // The file goes away in the background.
 }
 
 bool isPaused() { return robot::sees("Resume"); }
@@ -149,7 +157,7 @@ TEST(everyGameOpensAndCloses) {
       robot::run(250);
       robot::drag(100, 200, 260, 300, 200);
       CHECK(isLandscape(robot::system().orientation.current()) == game.view.isWide);
-      robot::back();
+      if (!robot::sees("Play again")) robot::back();  // Some are over quickly.
       if (!isPaused()) printf("  %s\n", game.id);
       CHECK(isPaused() || robot::sees("Play again"));
       robot::tapText("Exit");
@@ -181,4 +189,60 @@ TEST(scoresAreKeptForEachTrack) {
   CHECK(records.scores(race, 0).empty());
   EQUAL(records.scores(race, 2).front().value, 120000);
   records.clearScores(race, 2);
+}
+
+TEST(gamesWithoutACard) {
+  robot::start();
+  host::state().cardInserted = false;
+  robot::system().media.stop();  // It may still hold a file on the card.
+  robot::system().files.unmountCard();
+  std::ofstream("/flash/files/Games/gate/maps.txt") << "nonsense";  // Falls back to the maps in the firmware.
+  for (const char* id : {"gate", "marble", "climber", "circuit", "station", "arena", "breakout"}) {
+    GameRecords::eraseAll();
+    forget(id);
+    openGame(id);
+    robot::tapText("Play");
+    robot::run(4500);
+    CHECK(robot::system().apps.currentId() == std::string("games") && !robot::sees("Not enough memory"));
+    robot::back();
+    CHECK(isPaused());
+    robot::home();
+  }
+  restoreBuiltInFile(robot::system().files, *findBuiltInFile("Games/gate/maps.txt"));
+  host::state().cardInserted = true;
+  CHECK(robot::waitFor([] {
+    robot::system().files.pollCard();
+    return robot::system().files.isCardAvailable();
+  }));
+}
+
+TEST(tiltControlTakesANeutralPosition) {
+  robot::start();
+  GameRecords::eraseAll();
+  forget("marble");
+  host::state().acceleration = {0.6f, 0, -0.8f};
+  openGame("marble");
+  robot::tapText("Settings");
+  CHECK(robot::sees("Dead zone") && robot::sees("Smoothing"));
+  robot::screenshot("games-tilt-settings");
+  robot::tapText("Try the tilt control");
+  robot::runRealTime(1200);
+  CHECK(robot::sees("The ball shows what the game gets"));
+  host::state().acceleration = {0.55f, -0.35f, -0.75f};
+  robot::runRealTime(600);
+  robot::screenshot("games-tilt-trial");
+  robot::back();
+  robot::back();
+  host::state().acceleration = {0.6f, 0, -0.8f};
+  robot::tapText("Play");
+  robot::run(150);
+  robot::screenshot("games-tilt-neutral");
+  robot::runRealTime(1500);
+  robot::back();
+  CHECK(isPaused() && robot::sees("Set neutral position"));
+  robot::tapText("Set neutral position");
+  robot::run(200);
+  CHECK(!isPaused());
+  host::state().acceleration = {0.8f, 0, -0.6f};
+  robot::home();
 }

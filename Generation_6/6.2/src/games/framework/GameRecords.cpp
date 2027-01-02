@@ -86,15 +86,40 @@ void GameRecords::clearScores(const GameInfo& game, int variant) {
   storeScores(game, all);
 }
 
+const std::vector<GameOption>& tiltOptions() {
+  static const std::vector<GameOption> options = {{"gain", "Sensitivity", {"Very low", "Low", "Normal", "High", "Very high"}, 2},
+                                                  {"rest", "Dead zone", {"None", "Small", "Normal", "Large"}, 2},
+                                                  {"calm", "Smoothing", {"Little", "Normal", "Strong"}, 1},
+                                                  {"sides", "Left and right", {"Normal", "Reversed"}},
+                                                  {"invert", "Forward and back", {"Normal", "Reversed"}}};
+  return options;
+}
+
+TiltSettings GameRecords::tiltSettings(const GameInfo& game) const {
+  static constexpr float sensitivities[] = {0.55f, 0.75f, 1, 1.35f, 1.8f}, deadZones[] = {0, 0.05f, 0.1f, 0.18f}, smoothing[] = {0.5f, 1, 2};
+  TiltSettings settings;
+  settings.sensitivity = sensitivities[option(game, "gain")];
+  settings.deadZone = deadZones[option(game, "rest")];
+  settings.smoothness = smoothing[option(game, "calm")];
+  settings.invertsSteer = option(game, "sides") == 1;
+  settings.invertsPitch = option(game, "invert") == 1;
+  settings.profile = game.tilt;
+  return settings;
+}
+
+bool GameRecords::isTilted(const GameInfo& game) const {
+  if (!game.usesTilt) return false;
+  for (const GameOption& item : game.options) {
+    if (std::string(item.key) == "control") return std::string(item.choices[static_cast<size_t>(option(game, item.key))]).find("ilt") != std::string::npos;
+  }
+  return true;
+}
+
 int GameRecords::option(const GameInfo& game, const std::string& key) const {
   int value = 0, choices = 1;
-  if (key == "tilt" || key == "dead") {
-    choices = 3;
-    value = 1;
-  }
-  if (key == "invert") choices = 2;
-  for (const GameOption& item : game.options) {
-    if (key == item.key) {
+  for (const std::vector<GameOption>* list : {&game.options, &tiltOptions()}) {
+    for (const GameOption& item : *list) {
+      if (key != item.key) continue;
       value = item.initial;
       choices = static_cast<int>(item.choices.size());
     }

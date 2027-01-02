@@ -16,6 +16,8 @@ bool closeTop();  // The back button. False when nothing is open.
 void closeAll();  // Counts as dismissing each one.
 bool isOpen();
 
+void onDismissal(Action action);  // Runs when the dialog opened last goes away without an answer.
+
 void message(const std::string& title, const std::string& text);
 void confirm(const std::string& title, const std::string& text, const std::string& confirmText, bool isDangerous, Action whenConfirmed);
 

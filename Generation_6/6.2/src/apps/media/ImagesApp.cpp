@@ -91,6 +91,12 @@ class ImagePage : public Page {
     if (event.type == EventType::FilesChanged) load();  // It may have been edited.
   }
 
+  void onShow() override {
+    if (!isShown && animation) prepareFrame();
+    isShown = true;
+  }
+  void onHide() override { isShown = false; }
+
   void onTurn() override {
     width = layout::width;
     height = layout::height;
@@ -111,6 +117,7 @@ class ImagePage : public Page {
     showFitted();
     full.set(nullptr, 0, 0);
     details = {};
+    animation = nullptr;
 
     struct Loaded {
       DecodedImage image;
@@ -142,6 +149,7 @@ class ImagePage : public Page {
           full.set(std::move(loaded->image.pixels), loaded->image.width, loaded->image.height);
           details = std::move(loaded->image);
           acceptFitted(std::move(loaded->fitted), loaded->size);
+          if (details.isAnimated) startAnimation();
           if (details.isPreview) system().shell.toast("Progressive JPEG: only a preview can be shown");
         });
   }
@@ -158,6 +166,62 @@ class ImagePage : public Page {
   void acceptFitted(HeapArray<uint16_t> pixels, FittedSize size) {
     small.set(std::move(pixels), size.width, size.height);
     showFitted();
+  }
+
+  // ---- Moving pictures ----
+
+  struct Animation {
+    std::unique_ptr<FileSource> file;
+    std::unique_ptr<AnimatedImage> frames;
+    HeapArray<uint16_t> fitted;
+    FittedSize size{};
+    uint32_t milliseconds = 0;
+  };
+
+  void startAnimation() {
+    animation = std::make_shared<Animation>();
+    prepareFrame();
+  }
+
+  // Each frame is decoded in the background while the one before it is on the screen.
+  void prepareFrame() {
+    FileService& files = system().files;
+    const uint32_t startedAtMs = lv_tick_get();
+    inBackground(
+        system().workJobs,
+        [&files, moving = animation, path = path, bounds = FittedSize{width, height}, stop = cancelled, degrees = rotation] {
+          if (*stop) return;
+          if (!moving->frames) {
+            moving->file = std::make_unique<FileSource>(files.open(path));
+            if (*moving->file) moving->frames = openAnimation(*moving->file);
+            // The first frame is already being shown.
+            if (moving->frames && !moving->frames->next(moving->milliseconds)) moving->frames.reset();
+          }
+          moving->fitted.reset();
+          if (!moving->frames || !moving->frames->next(moving->milliseconds)) return;
+          const bool isSideways = degrees % 180 != 0;
+          const int across = isSideways ? moving->frames->height() : moving->frames->width(), down = isSideways ? moving->frames->width() : moving->frames->height();
+          moving->size = fitInside(across, down, std::min<int>(bounds.width, std::lround(across * largestInitialZoom)),
+                                   std::min<int>(bounds.height, std::lround(down * largestInitialZoom)));
+          moving->fitted = resizeImage(moving->frames->pixels(), moving->frames->width(), moving->frames->height(), degrees, moving->size.width, moving->size.height);
+        },
+        [this, moving = animation, stop = cancelled, startedAtMs] {
+          if (*stop || moving != animation || !moving->fitted) return;
+          const uint32_t taken = lv_tick_elaps(startedAtMs), pause = shownForMs > taken ? shownForMs - taken : 1;
+          shownForMs = moving->milliseconds;
+          lv_timer_t* timer = lv_timer_create(
+              [](lv_timer_t* due) {
+                auto* action = static_cast<std::function<void()>*>(lv_timer_get_user_data(due));
+                (*action)();
+                delete action;
+              },
+              pause, new std::function<void()>(whileAlive([this, moving, stop] {
+                if (*stop || moving != animation) return;
+                if (!isZoomed()) acceptFitted(std::move(moving->fitted), moving->size);
+                if (isShown) prepareFrame();
+              })));
+          lv_timer_set_repeat_count(timer, 1);
+        });
   }
 
   void findNeighbours() {
@@ -302,6 +366,9 @@ class ImagePage : public Page {
   Bitmap full;
   Bitmap small;    // Fitted to the screen.
   DecodedImage details;  // Without its pixels, which are in "full".
+  std::shared_ptr<Animation> animation;
+  uint32_t shownForMs = 0;
+  bool isShown = false;
   int rotation = 0;
   double zoom = 1;
   double offsetX = 0;
@@ -324,7 +391,7 @@ class ImagesApp : public App {
 };
 
 const AppRegistration registration({"images", "Pictures", icons::photo, 120, [] { return std::make_unique<ImagesApp>(); },
-                                    {{"jpg", FileKind::Image}, {"jpeg", FileKind::Image}, {"png", FileKind::Image}, {"bmp", FileKind::Image}}});
+                                    fileTypes(supportedImageExtensions, FileKind::Image)});
 
 }  // namespace
 

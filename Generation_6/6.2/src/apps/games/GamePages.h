@@ -34,6 +34,7 @@ class GamePage : public Page {
   void run();
   void pause();
   void tick();
+  bool isTakingNeutral() const;
   void present();
   void drawThroughInterface(lv_event_t* event);
   void drawExtras(Painter& painter) const;
@@ -95,6 +96,26 @@ class GameOptionsPage : public Page {
   GameRecords& records;
   const GameInfo& info;
   lv_obj_t* list = nullptr;
+};
+
+// Shows what a game would get from the tilt control with the chosen settings.
+class TiltTrialPage : public Page {
+ public:
+  TiltTrialPage(GameRecords& gameRecords, const GameInfo& chosen);
+  std::string title() const override { return "Tilt control"; }
+  void build() override;
+  void onShow() override;
+  void onHide() override;
+
+ private:
+  void tick();
+
+  GameRecords& records;
+  const GameInfo& info;
+  TiltControl tilt;
+  PowerService::KeepAwake awake;
+  int64_t tickedAtUs = 0;
+  lv_obj_t *field = nullptr, *ball = nullptr, *note = nullptr;
 };
 
 class GameControlsPage : public Page {

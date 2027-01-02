@@ -6,6 +6,7 @@
 
 #include "../core/EventBus.h"
 #include "../core/JobRunner.h"
+#include "../core/Scheduler.h"
 #include "../hardware/BleRadio.h"
 #include "SettingsService.h"
 
@@ -17,8 +18,8 @@ class BluetoothService {
  public:
   static constexpr uint32_t scanSeconds = 8;
 
-  BluetoothService(MainLoop& mainLoop, EventBus& eventBus, JobRunner& jobRunner, SettingsService& settingsService)
-      : loop(mainLoop), events(eventBus), jobs(jobRunner), settings(settingsService) {}
+  BluetoothService(MainLoop& mainLoop, EventBus& eventBus, JobRunner& jobRunner, Scheduler& deadlineScheduler, SettingsService& settingsService)
+      : loop(mainLoop), events(eventBus), jobs(jobRunner), scheduler(deadlineScheduler), settings(settingsService) {}
 
   void begin();
 
@@ -28,6 +29,10 @@ class BluetoothService {
   void scan();
   bool isScanning() const { return scanning; }
   const std::vector<BleDevice>& devices() const { return found; }
+
+  // Others can find this watch only while somebody wants them to, unless the settings say always.
+  void setWantsToBeFound(bool wanted);
+  bool isVisible() const { return ready && shownVisible; }
 
   void connect(const BleDevice& device);
   void disconnect();
@@ -45,12 +50,16 @@ class BluetoothService {
  private:
   void turnOn();
   void turnOff();
+  void applyVisibility();
+  void changeAddress();
   void addDevice(const BleDevice& device);
 
   MainLoop& loop;
   EventBus& events;
   JobRunner& jobs;
+  Scheduler& scheduler;
   SettingsService& settings;
+  EventBus::Subscription subscription;
   BleRadio radio;
   std::vector<BleDevice> found;
   std::deque<std::vector<uint8_t>> inbox;
@@ -59,6 +68,9 @@ class BluetoothService {
   bool scanning = false;
   bool connecting = false;
   bool suspended = false;
+  bool wantsToBeFound = false;
+  bool shownVisible = false;
+  uint32_t addressSinceMs = 0;
 };
 
 }  // namespace cyborg

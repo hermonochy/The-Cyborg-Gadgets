@@ -8,16 +8,6 @@ constexpr float spacing = 24, runOff = 74, carRadius = 13;
 
 // One line with the name, half the width of the road and the ground (g grass, s sand, n snow), then the points that the
 // closed track runs through, in the direction of travel. It starts at the first point.
-constexpr const char* builtInTracks =
-    "Meadow Ring;66;g\n"
-    "600,1500 1100,1510 1500,1420 1700,1130 1560,830 1650,480 1430,230 1090,300 930,600 640,640 420,420 200,560 170,940 260,1330\n"
-    "Harbour;58;g\n"
-    "900,1700 1500,1700 1840,1560 1850,1220 1560,1090 1240,1130 1130,900 1360,700 1750,720 1880,430 1640,200 1200,210 820,330 640,620 780,950 640,1200 330,1130 180,1330 330,1640\n"
-    "Dune Run;62;s\n"
-    "700,1800 1300,1790 1700,1880 2060,1660 2010,1300 1660,1180 1420,1360 1150,1290 1160,980 1500,820 1960,860 2150,560 1930,250 1500,330 1240,540 900,430 640,200 260,260 190,620 460,830 700,1030 520,1300 220,1460 300,1740\n"
-    "Frost Pass;54;n\n"
-    "800,2000 1400,2010 1800,1880 1770,1600 1450,1540 1120,1620 900,1430 1130,1210 1550,1250 1900,1140 1930,800 1640,650 1300,820 980,900 840,640 1100,430 1540,400 1650,170 1300,120 820,150 480,330 430,700 560,1010 330,1200 180,1500 330,1850\n";
-
 struct Track {
   std::string name;
   float halfWidth = 60;
@@ -46,8 +36,7 @@ struct Car {
 class CircuitGame : public Game {
  public:
   void start() override {
-    tracks = parse(asset("tracks.txt", builtInTracks));
-    if (tracks.empty()) tracks = parse(builtInTracks);
+    loadAsset("tracks.txt", [this](const std::string& text) { return !(tracks = parse(text)).empty(); });
     track = tracks[static_cast<size_t>(option("track")) % tracks.size()];
     prepare();
     laps = std::clamp(static_cast<int>(std::lround(28000 / (spacing * static_cast<float>(track.size())))), 3, 6);  // About one and a half minutes
@@ -478,7 +467,7 @@ const GameRegistration registration({"circuit", "Grand Circuit", icons::flag, Ga
                                      "screen to brake. Brake before tight bends: too fast and the car slides, and beyond the kerbs it gets stuck in soft ground. Your best race times are kept for each track.",
                                      ScoreKind::Time, {}, true, false,
                                      {{"track", "Track", {"Meadow Ring", "Harbour", "Dune Run", "Frost Pass"}}, drivingOption(), {"rivals", "Rivals", {"None", "Three", "Five"}, 2}, {"skill", "Their skill", {"Easy", "Normal", "Hard"}, 1}},
-                                     [] { return std::make_unique<CircuitGame>(); }, "track"});
+                                     [] { return std::make_unique<CircuitGame>(); }, "track", drivingTilt});
 
 }  // namespace
 

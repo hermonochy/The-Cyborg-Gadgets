@@ -43,6 +43,7 @@ class EditorPage : public Page {
   bool hasUnsavedText() const { return document.isModified() || isRecovered; }
   const std::string& filePath() const { return path; }
   LargeVector<char> text() const { return document.content(); }
+  void goToLine(int line) { wantedLine = line; }  // Once the file is there. Zero for the beginning.
 
  private:
   void load(uint32_t offset);
@@ -59,6 +60,9 @@ class EditorPage : public Page {
   void saveAs(std::function<void()> whenSaved = nullptr);
   void write(const std::string& target, std::function<void()> whenSaved);
   void remember(const std::string& used);
+  void run();
+  bool isScript() const { return paths::extension(path) == "py"; }
+  std::string nextIndent() const;
 
   NotepadState& state;
   std::string path;
@@ -79,6 +83,7 @@ class EditorPage : public Page {
   bool isRecovered = false;
   bool isTyping = false;
   bool isSearching = false;
+  int wantedLine = 0;
 };
 
 // Asks for a name and a folder.

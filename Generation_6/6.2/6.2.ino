@@ -1,7 +1,7 @@
 #include "src/core/System.h"
 
 // The interface runs on Arduino's loop task. LVGL and the applications need more stack than its usual 8 KB.
-SET_LOOP_TASK_STACK_SIZE(24 * 1024);
+SET_LOOP_TASK_STACK_SIZE(18 * 1024);
 
 void setup() {
   Serial.begin(115200);

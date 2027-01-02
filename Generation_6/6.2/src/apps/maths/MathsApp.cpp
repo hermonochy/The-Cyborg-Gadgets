@@ -37,7 +37,16 @@ class MathsApp : public App {
   MathsState state;
 };
 
-const AppRegistration registration({"maths", "Maths", icons::maths, 20, [] { return std::make_unique<MathsApp>(); }});
+const AppRegistration registration({"maths", "Maths", icons::maths, 20, [] { return std::make_unique<MathsApp>(); }, {}, {},
+                                    [](System& system) {
+                                      MathsState state;
+                                      state.load(system.store);
+                                      state.calculatorText.clear();
+                                      state.exactAnswer = "0";
+                                      state.answer = 0;
+                                      state.history.clear();
+                                      state.save(system.store);
+                                    }});
 
 }  // namespace
 

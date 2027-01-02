@@ -1,4 +1,5 @@
 #include "../../src/config/Icons.h"
+#include "../../src/ui/Launcher.h"
 #include "../unit/Check.h"
 #include "Robot.h"
 
@@ -10,6 +11,51 @@ TEST(startsOnTheWatchFace) {
   robot::run(1500);
   CHECK(robot::system().apps.isHome());
   robot::screenshot("face-pulse");
+}
+
+TEST(launcherCanBeArranged) {
+  robot::start();
+  robot::system().store.erase("launcher");
+  const auto placeOf = [](const char* name) {
+    lv_area_t area;
+    lv_obj_get_coords(lv_obj_get_parent(robot::findText(name)), &area);
+    return lv_point_t{(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
+  };
+  const auto indexOf = [](const char* name) { return lv_obj_get_index(lv_obj_get_parent(robot::findText(name))); };
+  robot::system().shell.openLauncher();
+  robot::run(400);
+  CHECK(robot::sees("Hold an icon to move it"));
+  const int before = indexOf("Time");
+  const lv_point_t from = placeOf("Time"), to = {from.x, from.y + 130};
+  robot::carry(from.x, from.y, to.x, to.y);
+  CHECK(robot::system().apps.isHome());  // Letting go does not start it.
+  EQUAL(indexOf("Time"), before + 3);
+  robot::screenshot("launcher-arranged");
+  robot::system().shell.closeLauncher();
+  robot::run(300);
+  robot::system().shell.openLauncher();
+  robot::run(300);
+  CHECK(!robot::sees("Hold an icon to move it"));
+  EQUAL(indexOf("Time"), before + 3);
+  // Without dragging, a choice of places appears.
+  robot::hold(placeOf("Time").x, placeOf("Time").y);
+  robot::screenshot("launcher-places");
+  robot::tapText("To the beginning");
+  EQUAL(indexOf("Time"), 0);
+  // Near the edge the launcher scrolls along.
+  robot::carry(placeOf("Time").x, placeOf("Time").y, 200, 480);
+  CHECK(indexOf("Time") > 9);
+  robot::hold(placeOf("Time").x, placeOf("Time").y);
+  robot::tapText("Original order of all");
+  EQUAL(indexOf("Time"), before);
+  robot::home();
+}
+
+TEST(launcherOrder) {
+  using Names = std::vector<std::string>;
+  CHECK((arranged({"a", "b", "c"}, {}) == Names{"a", "b", "c"}));
+  CHECK((arranged({"a", "b", "c", "d"}, {"d", "a", "c", "gone", "a"}) == Names{"d", "a", "b", "c"}));
+  CHECK((arranged({"new", "a", "b"}, {"b", "a"}) == Names{"new", "b", "a"}));
 }
 
 TEST(launcherAndPanels) {

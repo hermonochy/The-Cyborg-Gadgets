@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <cmath>
 
 #include "../AppKit.h"
 #include "../maths/Expression.h"
 #include "../maths/RandomGenerator.h"
+#include "../ui/Clipboard.h"
 
 namespace cyborg {
 
@@ -20,12 +22,73 @@ struct RandomSettings {
   bool unique = false;
 };
 
+// Makes passwords from the chip's own noise. Nothing of them is kept.
+class PasswordPage : public Page {
+ public:
+  std::string title() const override { return "Password"; }
+
+  void build() override {
+    lv_obj_t* list = ui::scrollColumn(content());
+    lv_obj_t* card = ui::card(list);
+    lv_obj_set_style_min_height(card, 120, 0);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    result = ui::label(card, "", fonts::monoLarge);
+    lv_obj_set_width(result, LV_PCT(100));
+    lv_label_set_long_mode(result, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(result, LV_TEXT_ALIGN_CENTER, 0);
+    strength = ui::label(card, "", fonts::caption, colors::muted);
+    lv_obj_t* buttons = ui::row(list);
+    ui::grow(ui::button(buttons, "Another", ui::ButtonLook::Primary, [this] { make(); }, icons::refresh));
+    ui::grow(ui::button(buttons, "Copy", ui::ButtonLook::Secondary, [this] {
+      ui::clipboard() = lv_label_get_text(result);
+      system().shell.toast("Copied");
+    }, icons::copy));
+    ui::SliderOptions options;
+    options.lowest = 8;
+    options.highest = 40;
+    options.value = length;
+    ui::sliderRow(list, icons::ruler, "Length", options, [this](int value) {
+      length = value;
+      make();
+    });
+    ui::toggleRow(list, icons::textSize, "Capital letters", hasCapitals, [this](bool on) { hasCapitals = on, make(); });
+    ui::toggleRow(list, icons::binary, "Digits", hasDigits, [this](bool on) { hasDigits = on, make(); });
+    ui::toggleRow(list, icons::code, "Signs", hasSigns, [this](bool on) { hasSigns = on, make(); });
+    ui::paragraph(list, "Without letters that look alike, such as l, I, 1, O and 0.", fonts::caption);
+    make();
+  }
+
+ private:
+  void make() {
+    std::vector<std::string> groups = {"abcdefghijkmnopqrstuvwxyz"};
+    if (hasCapitals) groups.push_back("ABCDEFGHJKLMNPQRSTUVWXYZ");
+    if (hasDigits) groups.push_back("23456789");
+    if (hasSigns) groups.push_back("!#%+-/:=?@_*");
+    std::string all, password;
+    for (const std::string& group : groups) all += group;
+    const auto contains = [&password](const std::string& group) { return password.find_first_of(group) != std::string::npos; };
+    std::vector<int64_t> places;
+    do {
+      password.clear();
+      randomIntegers(0, static_cast<int64_t>(all.size()) - 1, length, false, places);
+      for (const int64_t place : places) password += all[static_cast<size_t>(place)];
+    } while (!std::all_of(groups.begin(), groups.end(), contains));  // Many websites insist on some of each.
+    ui::setText(result, password);
+    ui::setText(strength, "About " + std::to_string(static_cast<int>(length * std::log2(static_cast<double>(all.size())))) + " bits");
+  }
+
+  int length = 16;
+  bool hasCapitals = true, hasDigits = true, hasSigns = false;
+  lv_obj_t *result = nullptr, *strength = nullptr;
+};
+
 class RandomPage : public Page {
  public:
   std::string title() const override { return "Random"; }
 
   void build() override {
     load();
+    addAction(icons::key, [this] { app().show<PasswordPage>(); });
     lv_obj_t* list = ui::scrollColumn(content());
     lv_obj_t* card = ui::card(list);
     lv_obj_set_style_min_height(card, 150, 0);

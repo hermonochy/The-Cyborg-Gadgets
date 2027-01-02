@@ -167,7 +167,7 @@ class MusicApp : public App {
   }
 };
 
-const AppRegistration registration({"music", "Music", icons::music, 130, [] { return std::make_unique<MusicApp>(); }, {{"mp3", FileKind::Audio}, {"wav", FileKind::Audio}}});
+const AppRegistration registration({"music", "Music", icons::music, 130, [] { return std::make_unique<MusicApp>(); }, fileTypes(supportedAudioExtensions, FileKind::Audio)});
 
 }  // namespace
 

@@ -62,7 +62,8 @@ TEST(weatherUnitsAndPlaces) {
   EQUAL(places[1].region, std::string("Ontario, Canada"));
   CHECK(parsePlaces(parsed(R"({"generationtime_ms":0.5})").as<JsonObjectConst>()).empty());
   CHECK(placeSearchUrl("St. Tropez & co").find("name=St.%20Tropez%20%26%20co&") != std::string::npos);
-  CHECK(forecastUrl(places[0]).find("latitude=51.5085&longitude=-0.1257&") != std::string::npos);
+  CHECK(forecastUrl(places[0], true).find("latitude=51.5085&longitude=-0.1257&") != std::string::npos);
+  CHECK(forecastUrl(places[0], false).find("latitude=51.51&longitude=-0.13&") != std::string::npos);
 }
 
 TEST(readingDictionaryAnswers) {

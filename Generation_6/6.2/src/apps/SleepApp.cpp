@@ -63,7 +63,7 @@ class SleepPage : public Page {
     if (s.motionWake == MotionWake::AnyMotion) text += ", movement";
     ui::setText(wake, text + ".\nBoth also wake in time for alarms, timers and reminders.");
 
-    const int64_t now = system().time.nowUtcMs(), due = system().scheduler.nextWake(now);
+    const int64_t now = system().time.nowUtcMs(), due = system().scheduler.nextWake(now, true);
     ui::setText(next, due == noDeadline ? "Nothing is planned." : "In " + formatDuration(due - now) + ", at " + system().time.formatTime(system().time.localAt(due / 1000)));
     const char* reason = system().power.sleepObstacle();
     ui::setText(obstacle, reason ? "Light sleep is waiting: " + std::string(reason) + "." : "");

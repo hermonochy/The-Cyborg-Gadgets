@@ -19,22 +19,70 @@ constexpr uint32_t retryDelaysMs[] = {2000, 15000, 60000, 300000, 900000};
 constexpr uint32_t connectTimeoutMs = 20000;
 constexpr uint32_t scanTimeoutMs = 15000;
 constexpr int64_t resyncAfterSeconds = 6 * 3600;
+constexpr uint32_t restAfterMs = 60000;          // When Wi-Fi works only as needed.
+constexpr uint32_t suspendedRestAfterMs = 3000;  // With the screen off.
 
 std::string keyFor(char kind, size_t index) { return std::string(1, kind) + std::to_string(index); }
 
 }  // namespace
 
 WifiService::WifiService(MainLoop& mainLoop, EventBus& eventBus, JobRunner& jobRunner, Scheduler& deadlineScheduler,
-                         SettingsService& settingsService, TimeService& timeService)
-    : loop(mainLoop), events(eventBus), jobs(jobRunner), scheduler(deadlineScheduler), settings(settingsService), time(timeService) {}
+                         SettingsService& settingsService, TimeService& timeService, RadioIdentity& radioIdentity)
+    : loop(mainLoop), events(eventBus), jobs(jobRunner), scheduler(deadlineScheduler), settings(settingsService), time(timeService), identity(radioIdentity) {}
 
 void WifiService::begin() {
   loadNetworks();
   radio.begin([this](WifiRadioEvent event) { loop.post([this, event] { handleRadio(event); }); });
   scheduler.add([this](int64_t nowMs) { return hasTimeout ? nowMs + std::max<int32_t>(0, static_cast<int32_t>(timeoutAtMs - uptimeMs())) : noDeadline; },
                 [this](int64_t) { handleTimeout(); }, false);
-  if (settings.get().wifiEnabled) turnOn();
+  scheduler.add(
+      [this](int64_t nowMs) {
+        if (current == WifiState::Off || uses > 0 || !(suspended || settings.get().wifiOnlyWhenNeeded)) return noDeadline;
+        return nowMs + std::max<int32_t>(0, static_cast<int32_t>(lastUsedMs + (suspended ? suspendedRestAfterMs : restAfterMs) - uptimeMs()));
+      },
+      [this](int64_t) { settle(); }, false);
+  subscription = events.subscribe([this](const Event& event) {
+    if (event.type == EventType::SettingsChanged) settle();
+  });
+  lastUsedMs = uptimeMs();
+  settle();
 }
+
+// ---- Who needs the radio ----
+
+WifiService::Use WifiService::use() {
+  ++uses;
+  settle();
+  return Use(this, [](void* self) {
+    auto& service = *static_cast<WifiService*>(self);
+    --service.uses;
+    service.lastUsedMs = uptimeMs();
+    service.scheduler.invalidate();
+  });
+}
+
+bool WifiService::isWanted() const {
+  if (hasEnded || !settings.get().wifiEnabled) return false;
+  if (uses > 0) return true;
+  const uint32_t restedMs = uptimeMs() - lastUsedMs;
+  if (suspended) return current != WifiState::Off && restedMs < suspendedRestAfterMs;
+  return !settings.get().wifiOnlyWhenNeeded || (current != WifiState::Off && restedMs < restAfterMs);
+}
+
+void WifiService::settle() {
+  if (isWanted() == (current != WifiState::Off)) return;
+  current == WifiState::Off ? turnOn() : turnOff();
+}
+
+bool WifiService::isAvailable() const { return isConnected() || (isResting() && !saved.empty() && !heldOff && !hasEnded); }
+
+void WifiService::syncTime() {
+  const Use brief = use();  // Brings back a resting radio, which then stays on for a while.
+  isTimeWanted = !isConnected();
+  if (isConnected()) time.startNetworkSync();
+}
+
+std::string WifiService::timeSyncHint() const { return isTimeWanted && isEnabled() ? "Connecting..." : isAvailable() ? "Not synchronised yet" : "Needs Wi-Fi"; }
 
 // ---- Timeouts ----
 
@@ -88,10 +136,13 @@ void WifiService::setEnabled(bool enabled) {
   settings.change([enabled](SystemSettings& s) { s.wifiEnabled = enabled; });
   suspended = false;
   heldOff = false;
+  lastUsedMs = uptimeMs();
   if (enabled) {
     turnOn();
-  } else {
+  } else if (current != WifiState::Off) {
     turnOff();
+  } else {
+    events.post({EventType::WifiChanged});
   }
 }
 
@@ -101,8 +152,12 @@ void WifiService::turnOn() {
   lastProblem.clear();
   const uint32_t mine = ++session;
   const auto works = std::make_shared<bool>(false);
-  jobs.submit([this, works, host = settings.get().deviceName, savePower = settings.get().powerSaving,
-               gentle = systeminfo::lastResetWasLowVoltage()] { *works = radio.on(host, savePower, gentle); },
+  WifiRadioOptions options;
+  options.hostName = identity.wifiHostName();
+  options.address = identity.idleWifiAddress();
+  options.savesPower = settings.get().powerSaving;
+  options.isGentle = systeminfo::lastResetWasLowVoltage();
+  jobs.submit([this, works, options] { *works = radio.on(options); },
               [this, works, mine] {
                 if (mine != session) return;
                 if (!*works) {
@@ -126,20 +181,34 @@ void WifiService::turnOff() {
   link = {};
   clearTimeout();
   time.stopNetworkSync();
+  isTimeWanted = false;
   jobs.submit([this] { radio.off(); });
   events.post({EventType::WifiChanged});
 }
 
+void WifiService::restart() {
+  heldOff = false;
+  lastUsedMs = uptimeMs();
+  if (current != WifiState::Off) turnOff();
+  if (isEnabled() && !hasEnded) turnOn();
+}
+
 void WifiService::suspend() {
-  if (current == WifiState::Off) return;
   suspended = true;
-  turnOff();
+  if (uses == 0) lastUsedMs = uptimeMs() - suspendedRestAfterMs;  // At once.
+  scheduler.invalidate();
+  settle();
 }
 
 void WifiService::resume() {
   if (!suspended) return;
   suspended = false;
-  if (settings.get().wifiEnabled) turnOn();
+  settle();
+}
+
+void WifiService::shutDown() {
+  hasEnded = true;
+  if (current != WifiState::Off) turnOff();
 }
 
 void WifiService::scan() {
@@ -147,8 +216,8 @@ void WifiService::scan() {
   if (current == WifiState::Off || current == WifiState::Connecting || scanning) return;
   scanning = true;
   if (current == WifiState::Idle) setTimeout(scanTimeoutMs);
-  jobs.submit([this] {
-    if (!radio.startScan()) loop.post([this] { handleRadio(WifiRadioEvent::ScanFinished); });
+  jobs.submit([this, isQuiet = settings.get().scansQuietly] {
+    if (!radio.startScan(isQuiet)) loop.post([this] { handleRadio(WifiRadioEvent::ScanFinished); });
   });
   events.post({EventType::WifiChanged});
 }
@@ -172,6 +241,7 @@ void WifiService::handleRadio(WifiRadioEvent event) {
     case WifiRadioEvent::Connected:
       if (current != WifiState::Connecting) return;  // Too late: the user has moved on.
       current = WifiState::Connected;
+      lastUsedMs = uptimeMs();
       failedAttempts = 0;
       lastProblem.clear();
       clearTimeout();
@@ -185,8 +255,11 @@ void WifiService::handleRadio(WifiRadioEvent event) {
       link = {};
       link.name = target.name;
       refreshLink();
-      if (settings.get().automaticTime && time.nowUtc() - time.lastSyncUtc() > resyncAfterSeconds) time.startNetworkSync();
+      if (std::exchange(isTimeWanted, false) || (settings.get().automaticTime && (!time.isTrusted() || time.nowUtc() - time.lastSyncUtc() > resyncAfterSeconds))) time.startNetworkSync();
       events.post({EventType::WifiChanged});
+      return;
+    case WifiRadioEvent::AddressRefused:
+      if (current == WifiState::Connecting) giveUp("The radio did not take the random address");
       return;
     case WifiRadioEvent::WrongPassword:
       if (current == WifiState::Connecting) return giveUp(targetIsNew ? "The password was not accepted" : "The network refused the saved password");
@@ -208,7 +281,12 @@ void WifiService::handleScanResults(std::vector<WifiNetwork> networks) {
   // The results of a scan that was given up may still arrive; by then the timeout belongs to the next attempt.
   if (wasAwaited && current == WifiState::Idle) clearTimeout();
   if (std::exchange(connectAfterScan, false) && current == WifiState::Idle) {
-    const auto best = std::find_if(found.begin(), found.end(), [this](const WifiNetwork& network) { return isSaved(network.name); });
+    const auto best = std::find_if(found.begin(), found.end(), [this](const WifiNetwork& network) {
+      const auto known = std::find_if(saved.begin(), saved.end(), [&network](const Credentials& item) { return item.name == network.name; });
+      if (known == saved.end()) return false;
+      if (network.security != WifiSecurity::Open) return true;
+      return known->password.empty() && settings.get().joinsOpenNetworks;  // One that used to ask for a password is an impostor.
+    });
     if (best != found.end()) {
       connectSaved(best->name);
     } else {
@@ -235,6 +313,7 @@ void WifiService::refreshLink() {
 
 void WifiService::startConnecting(const Credentials& credentials, bool isNew) {
   if (current == WifiState::Off) return;
+  lastUsedMs = uptimeMs();
   target = credentials;
   targetIsNew = isNew;
   heldOff = false;
@@ -244,7 +323,9 @@ void WifiService::startConnecting(const Credentials& credentials, bool isNew) {
   current = WifiState::Connecting;
   ++session;
   setTimeout(connectTimeoutMs);
-  jobs.submit([this, credentials] { radio.connect(credentials.name, credentials.password); });
+  const auto network = std::find_if(found.begin(), found.end(), [&credentials](const WifiNetwork& item) { return item.name == credentials.name; });
+  const auto seen = network == found.end() ? nullptr : std::make_shared<WifiNetwork>(*network);
+  jobs.submit([this, credentials, seen, address = identity.wifiAddressFor(credentials.name)] { radio.connect(credentials.name, credentials.password, address, seen.get()); });
   events.post({EventType::WifiChanged});
 }
 

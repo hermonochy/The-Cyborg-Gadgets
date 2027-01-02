@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 26 px
  * Bpp: 4
- * Opts: --bpp 4 --size 26 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_extra_26 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_extra_26.c --font /tmp/tmplesdkhhq/barlow-semi-condensed-latin-ext-500-normal.ttf -r 0x100-0x17F,0x218-0x21B --font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -r 0x250-0x2AF,0x2B0-0x2B8,0x2C8-0x2D1,0x2E0-0x2E4,0x303,0x31A,0x320,0x325,0x329,0x32A,0x32F,0x361,0x3B2,0x3C7 --lv-fallback cyborg_icons_32
+ * Opts: --bpp 4 --size 26 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_extra_26 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_extra_26.c --font /tmp/tmps7qgpvzr/barlow-semi-condensed-latin-ext-500-normal.ttf -r 0x100-0x17F,0x218-0x21B --font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -r 0x250-0x2AF,0x2B0-0x2B8,0x2C8-0x2D1,0x2E0-0x2E4,0x303,0x31A,0x320,0x325,0x329,0x32A,0x32F,0x361,0x3B2,0x3C7 --lv-fallback cyborg_world_26
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -4781,7 +4781,7 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
 #endif
 };
 
-extern const lv_font_t cyborg_icons_32;
+extern const lv_font_t cyborg_world_26;
 
 
 /*-----------------
@@ -4807,7 +4807,7 @@ lv_font_t cyborg_extra_26 = {
 #endif
     .dsc = &font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
-    .fallback = &cyborg_icons_32,
+    .fallback = &cyborg_world_26,
 #endif
     .user_data = NULL,
 };

@@ -100,10 +100,10 @@ void DateTimePage::build() {
       case TimeSyncState::Succeeded:
         return "Last at " + system().time.formatTime(system().time.localAt(system().time.lastSyncUtc()));
       default:
-        return system().wifi.isConnected() ? "Not synchronised yet" : "Needs Wi-Fi";
+        return system().wifi.timeSyncHint();
     }
   }, [this] {
-    system().wifi.isConnected() ? system().time.startNetworkSync() : system().shell.toast("Connect to Wi-Fi first");
+    system().wifi.isAvailable() ? system().wifi.syncTime() : system().shell.toast("Connect to Wi-Fi first");
   });
 
   struct City {

@@ -211,7 +211,13 @@ class DictionaryApp : public App {
   DictionaryLookup lookup{system()};
 };
 
-const AppRegistration registration({"dictionary", "Dictionary", icons::book, 112, [] { return std::make_unique<DictionaryApp>(); }});
+const AppRegistration registration({"dictionary", "Dictionary", icons::book, 112, [] { return std::make_unique<DictionaryApp>(); }, {}, {},
+                                    [](System& system) {
+                                      DictionaryLookup lookup(system);
+                                      lookup.begin();
+                                      lookup.clearHistory();
+                                      lookup.clearSaved();
+                                    }});
 
 }  // namespace
 

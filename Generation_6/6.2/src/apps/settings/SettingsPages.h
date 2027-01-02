@@ -31,6 +31,7 @@ class SettingsPage : public Page {
   // The row's second line comes from describe() and is refreshed by refreshDetails().
   ui::ListRow addRow(const char* icon, const std::string& caption, std::function<std::string()> describe, ui::Action action = nullptr);
   void refreshDetails();
+  void forgetDetails() { described.clear(); }  // Before the list is emptied.
 
   lv_obj_t* list = nullptr;
 
@@ -65,11 +66,41 @@ class ConnectionPage : public SettingsPage {
   void onEvent(const Event& event) override;
 };
 
+class PrivacyPage : public SettingsPage {
+ public:
+  PrivacyPage() : SettingsPage("Privacy") {}
+  void build() override;
+  void onShow() override;
+  void onEvent(const Event& event) override;
+
+ private:
+  void rebuild();
+  std::function<void()> later(std::function<void()> action);
+};
+
+class VisibilityPage : public SettingsPage {
+ public:
+  VisibilityPage() : SettingsPage("What stays visible") {}
+  void build() override;
+};
+
+class LockPage : public SettingsPage {
+ public:
+  LockPage() : SettingsPage("Screen lock") {}
+  void build() override;
+  void onShow() override;
+
+ private:
+  void rebuild();
+  void choosePin();
+};
+
 class GadgetsPage : public SettingsPage {
  public:
   GadgetsPage() : SettingsPage("Gadgets") {}
   void build() override;
   void onShow() override;
+  void onHide() override;
   void onEvent(const Event& event) override;
 
  private:

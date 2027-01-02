@@ -11,7 +11,6 @@ namespace cyborg {
 
 namespace {
 
-constexpr float pi = 3.14159265f;
 
 std::string nextThing(System& system) {
   if (system.timer.state() == RunState::Running) return std::string(icons::hourglass) + " " + formatDuration(system.timer.remainingMs());
@@ -24,7 +23,8 @@ std::string nextThing(System& system) {
   }
   if (event && eventStart - now < secondsPerDay) {
     const std::string when = event->allDay ? "Today" : system.time.formatTime(system.time.localAt(eventStart));
-    return std::string(icons::calendar) + " " + when + "  " + event->title;
+    const bool isSecret = system.lock.isLocked() && !system.settings.get().showsMessagesWhenLocked;
+    return std::string(icons::calendar) + " " + when + (isSecret ? "" : "  " + event->title);
   }
   return "";
 }

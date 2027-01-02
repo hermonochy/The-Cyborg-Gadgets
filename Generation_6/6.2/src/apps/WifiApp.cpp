@@ -32,7 +32,7 @@ class NetworkInfoPage : public Page {
     ui::listRow(list, icons::link, "Gateway", link.gateway);
     ui::listRow(list, icons::link, "Subnet mask", link.subnet);
     ui::listRow(list, icons::link, "DNS server", link.dns);
-    ui::listRow(list, icons::cpu, "Hardware address", link.hardwareAddress);
+    ui::listRow(list, icons::shield, "Address of this watch", link.hardwareAddress + (isMadeUp(link.hardwareAddress) ? ", random" : ", factory"));
     const TimeService& time = system().time;
     std::string sync = "Tap to synchronise the clock";
     if (time.syncState() == TimeSyncState::Running) sync = "Asking the time servers...";
@@ -101,9 +101,12 @@ class WifiPage : public Page {
   }
 
   void onShow() override {
+    radio = service().use();  // It is of no use to rest while someone looks for networks.
     if (service().isEnabled() && service().networks().empty()) service().scan();
     update();
   }
+
+  void onHide() override { radio.reset(); }
 
   void onEvent(const Event& event) override {
     if (event.type == EventType::WifiChanged || event.type == EventType::WifiScanFinished || event.type == EventType::SettingsChanged) update();
@@ -180,6 +183,7 @@ class WifiPage : public Page {
     }
   }
 
+  WifiService::Use radio;
   lv_obj_t *toggle = nullptr, *networks = nullptr, *tools = nullptr;
   ui::ListRow status;
 };

@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 13 px
  * Bpp: 4
- * Opts: --bpp 4 --size 13 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_text_13 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_text_13.c --font /tmp/tmplesdkhhq/barlow-semi-condensed-latin-500-normal.ttf -r 0x20-0x7E,0xB0,0xD7,0x2212,0x2022
+ * Opts: --bpp 4 --size 13 --format lvgl --no-compress --no-prefilter --lv-font-name cyborg_text_13 --lv-include lvgl.h -o /home/claude/CyborgOS/src/ui/fonts/cyborg_text_13.c --font /tmp/tmps7qgpvzr/barlow-semi-condensed-latin-500-normal.ttf -r 0x20-0x7E,0xB0,0xD7,0x2212,0x2022
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

@@ -38,16 +38,17 @@ CivilTime Forecast::localAt(int64_t utcSeconds) const {
   return zone ? TimeZone(zone->rule).toLocal(utcSeconds) : fromUnixSeconds(utcSeconds + utcOffset);
 }
 
-std::string forecastUrl(const WeatherPlace& place) {
+std::string forecastUrl(const WeatherPlace& place, bool isPrecise) {
   char text[900];
+  const int places = isPrecise ? 4 : 2;
   snprintf(text, sizeof(text),
-           "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+           "https://api.open-meteo.com/v1/forecast?latitude=%.*f&longitude=%.*f"
            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,"
            "wind_direction_10m,wind_gusts_10m"
            "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day"
            "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,uv_index_max"
            "&timeformat=unixtime&timezone=auto&forecast_days=%d&forecast_hours=%d",
-           place.latitude, place.longitude, forecastDays, forecastHours);
+           places, place.latitude, places, place.longitude, forecastDays, forecastHours);
   return text;
 }
 

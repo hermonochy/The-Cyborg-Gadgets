@@ -10,7 +10,7 @@ class GameSession {
  public:
   struct Setup {
     std::function<int(const char* key)> option;
-    std::function<std::string(const char* fileName)> readAsset;
+    std::function<std::string(const char* fileName, AssetPlace place)> readAsset;  // Card and internal storage.
     uint32_t seed = 1;
   };
 

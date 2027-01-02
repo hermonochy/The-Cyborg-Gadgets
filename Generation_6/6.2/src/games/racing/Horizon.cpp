@@ -496,7 +496,7 @@ const GameRegistration registration({"horizon", "Horizon Rally", icons::road, Ga
                                      "Hold the watch sideways. The car accelerates by itself: drag left and right to steer, slide down to brake. With tilt steering, turn the watch like a wheel and "
                                      "touch the screen to brake. Slow down for bends with arrows. Each checkpoint adds time; when it runs out, the ride is over.",
                                      ScoreKind::Points, {true, 1}, true, false,
-                                     {drivingOption(), {"time", "Time limit", {"Relaxed", "Normal", "Tight"}, 1}, {"route", "Route", {"Always the same", "New each time"}}}, [] { return std::make_unique<HorizonGame>(); }});
+                                     {drivingOption(), {"time", "Time limit", {"Relaxed", "Normal", "Tight"}, 1}, {"route", "Route", {"Always the same", "New each time"}}}, [] { return std::make_unique<HorizonGame>(); }, nullptr, drivingTilt});
 
 }  // namespace
 

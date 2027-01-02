@@ -32,6 +32,7 @@ class AppManager {
   void saveSession();     // Before deep sleep and restarts.
   void restoreSession();  // Reopens what was in use.
   void forgetStates();
+  void forgetRecent();    // States as well.
 
  private:
   struct Running {

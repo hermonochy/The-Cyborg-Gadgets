@@ -13,7 +13,7 @@ WifiService& newWifi(Bench& bench) {
   host::state().networks = {{"Home", -50, WifiSecurity::Wpa2, 6}, {"Cafe", -70, WifiSecurity::Open, 1}};
   host::state().wifiPassword = "secret123";
   host::state().wifiAnswers = true;
-  auto* wifi = new WifiService(bench.loop, bench.events, bench.jobs, bench.scheduler, bench.settings, bench.time);
+  auto* wifi = new WifiService(bench.loop, bench.events, bench.jobs, bench.scheduler, bench.settings, bench.time, bench.identity);
   wifi->begin();
   if (wifi->isEnabled()) wifi->setEnabled(false);
   wifi->forgetAll();

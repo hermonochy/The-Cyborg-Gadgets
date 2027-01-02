@@ -14,12 +14,15 @@
 #include "../../../src/hardware/Buttons.h"
 #include "../../../src/hardware/Display.h"
 #include "../../../src/hardware/HttpClient.h"
+#include "../../../src/hardware/NameResolver.h"
+#include "../../../src/hardware/SecureConnection.h"
 #include "../../../src/hardware/NetworkTime.h"
 #include "../../../src/hardware/RealTimeClock.h"
 #include "../../../src/hardware/SleepControl.h"
 #include "../../../src/hardware/SystemInfo.h"
 #include "../../../src/hardware/Vibrator.h"
 #include "../../../src/hardware/Volumes.h"
+#include "../../../src/media/Inflater.h"
 #include "../HostState.h"
 #include "../shim/Arduino.h"
 
@@ -95,7 +98,11 @@ void Display::startFrame(const ScreenFrame& frame) {
 }
 void Display::setBrightness(uint8_t percent) { state().brightness = percent; }
 void Display::sleep() { state().displayAsleep = true; }
-void Display::wake() { state().displayAsleep = false; }
+void Display::wake(const std::function<void()>& prepare) {
+  if (!state().displayAsleep) return;
+  if (prepare) prepare();
+  state().displayAsleep = false;
+}
 
 bool Touch::begin(std::function<void()> whenTouched) { return touched = std::move(whenTouched), true; }
 bool Touch::read(TouchPoint& point) { return point = state().touch, state().touching; }
@@ -144,7 +151,7 @@ bool AudioCodec::startCapture() { return capturing = true; }
 void AudioCodec::stopCapture() { capturing = false; }
 size_t AudioCodec::read(int16_t* frames, size_t count, uint32_t) {
   static float phase = 0;
-  for (size_t index = 0; index < count; ++index, phase += 0.0627f) frames[index * 2] = frames[index * 2 + 1] = static_cast<int16_t>(std::sin(phase) * 12000);
+  for (size_t index = 0; index < count; ++index, phase = std::fmod(phase + 6.2831853f * state().soundAround / sampleRate, 6.2831853f)) frames[index * 2] = frames[index * 2 + 1] = static_cast<int16_t>(std::sin(phase) * 12000);
   std::this_thread::sleep_for(std::chrono::microseconds(count * 1000000 / sampleRate));
   return count;
 }
@@ -226,24 +233,94 @@ void NetworkTime::start(std::function<void()> whenSynchronised) {
 }
 void NetworkTime::stop() { syncRunning = false; }
 
-HttpResult HttpClient::fetch(const HttpRequest& request, const Sink& sink, const std::atomic<bool>& cancelled) {
-  state().webRequests.push_back(request.url);
-  for (auto page = state().web.rbegin(); page != state().web.rend(); ++page) {
-    if (request.url.compare(0, page->prefix.size(), page->prefix) != 0) continue;
-    for (int waited = 0; waited < page->delayMs; waited += 2) {
-      if (cancelled) return {WebError::Cancelled};
-      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+struct HttpClient::Connection {};
+HttpClient::HttpClient() = default;
+HttpClient::~HttpClient() = default;
+void HttpClient::disconnect() { origin.clear(); }
+
+static Mutex webMutex;
+
+HttpResult HttpClient::fetch(const HttpRequest& request, const HeaderSink& headerSink, const Sink& sink, const std::atomic<bool>& cancelled) {
+  host::State::WebPage page;
+  bool isFound = false;
+  {
+    LockGuard guard(webMutex);
+    state().webRequests.push_back(request.url);
+    state().webDetails.push_back(request);
+    isFound = state().webServer && state().webServer(request, page);
+    for (auto item = state().web.rbegin(); item != state().web.rend() && !isFound; ++item) {
+      if (request.url.compare(0, item->prefix.size(), item->prefix) != 0) continue;
+      page = *item;
+      isFound = true;
     }
-    if (page->error != WebError::None) return {page->error};
-    if (page->body.size() > request.largestBody) return {WebError::TooLarge, page->status};
-    for (size_t offset = 0; offset < page->body.size(); offset += 1000) {
-      const size_t length = std::min<size_t>(1000, page->body.size() - offset);
-      if (!sink(reinterpret_cast<const uint8_t*>(page->body.data()) + offset, length)) return {WebError::NoMemory};
-    }
-    return {page->status >= 200 && page->status < 300 ? WebError::None : WebError::HttpStatus, page->status, page->retryAfterSeconds};
   }
-  return {WebError::NameNotFound};
+  if (!isFound) return {WebError::NameNotFound};
+  for (int waited = 0; waited < page.delayMs; waited += 2) {
+    if (cancelled) return {WebError::Cancelled};
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
+  if (page.error != WebError::None) return {page.error, 0, 0, false, ""};
+  page.headers.status = page.status;
+  if (!page.headers.isPacked) page.headers.length = static_cast<int64_t>(page.body.size());
+  if (headerSink && !headerSink(page.headers)) return {WebError::Cancelled, page.status};
+  if (page.body.size() > request.largestBody) return {WebError::TooLarge, page.status};
+  Inflater inflater;
+  for (size_t offset = 0; offset < page.body.size(); offset += 1000) {
+    if (cancelled) return {WebError::Cancelled};
+    const size_t length = std::min<size_t>(1000, page.body.size() - offset);
+    const auto* data = reinterpret_cast<const uint8_t*>(page.body.data()) + offset;
+    if (!(page.headers.isPacked ? inflater.write(data, length, sink) : sink(data, length))) return {cancelled ? WebError::Cancelled : WebError::NoMemory};
+  }
+  origin = request.url.substr(0, request.url.find('/', 8));
+  return {page.status >= 200 && page.status < 300 ? WebError::None : WebError::HttpStatus, page.status, page.retryAfterSeconds, false, ""};
 }
+
+struct SecureConnection::Stack {
+  std::shared_ptr<host::SecurePeer> peer;
+  std::string arrived;
+};
+SecureConnection::SecureConnection() = default;
+SecureConnection::~SecureConnection() = default;
+bool SecureConnection::isOpen() const { return stack != nullptr; }
+void SecureConnection::close() { stack.reset(); }
+bool SecureConnection::fail(WebError reason, std::string explanation) {
+  problem = reason;
+  more = std::move(explanation);
+  close();
+  return false;
+}
+bool SecureConnection::open(const Target& target) {
+  close();
+  std::shared_ptr<host::SecurePeer> peer;
+  WebError error = WebError::NameNotFound;
+  if (state().secureServer) peer = state().secureServer(target, error);
+  if (!peer) return fail(error);
+  stack = std::make_unique<Stack>();
+  stack->peer = std::move(peer);
+  stack->arrived = stack->peer->greeting();
+  return true;
+}
+size_t SecureConnection::read(void* buffer, size_t length, uint32_t timeoutMs, const std::atomic<bool>* cancelled) {
+  if (!stack) return 0;
+  for (uint32_t waited = 0; stack->arrived.empty(); ++waited) {
+    if (cancelled && *cancelled) return fail(WebError::Cancelled), 0;
+    if (stack->peer->hasLeft) return fail(WebError::NoConnection), 0;
+    if (waited >= std::min<uint32_t>(timeoutMs, 200)) return problem = WebError::Timeout, 0;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  // In uneven pieces, as from a network.
+  static std::minstd_rand generator(7);
+  const size_t count = std::min({length, stack->arrived.size(), static_cast<size_t>(1 + generator() % 1500)});
+  std::memcpy(buffer, stack->arrived.data(), count);
+  stack->arrived.erase(0, count);
+  return count;
+}
+bool SecureConnection::write(const void* data, size_t length) {
+  if (!stack || stack->peer->hasLeft) return fail(WebError::NoConnection);
+  stack->arrived += stack->peer->receive({static_cast<const char*>(data), length});
+  return true;
+}
+void names::setResolver(std::function<Answer(const char*, uint32_t&)>) {}
 
 static std::string joinedNetwork;
 const char* describe(WifiSecurity security) {
@@ -252,9 +329,18 @@ const char* describe(WifiSecurity security) {
 }
 static std::function<void(WifiRadioEvent)> radioHandler;
 void WifiRadio::begin(Handler whenChanged) { radioHandler = handler = std::move(whenChanged); }
-bool WifiRadio::on(const std::string&, bool, bool) { return true; }
-void WifiRadio::off() { joinedNetwork.clear(); }
-bool WifiRadio::startScan() {
+bool WifiRadio::on(const WifiRadioOptions& wanted) {
+  options = wanted;
+  state().wifiHostName = wanted.hostName;
+  state().wifiAddress = wanted.address;
+  return state().wifiIsOn = true;
+}
+void WifiRadio::off() {
+  joinedNetwork.clear();
+  state().wifiIsOn = false;
+}
+bool WifiRadio::startScan(bool isQuiet) {
+  state().scannedQuietly = isQuiet;
   std::thread([this] {
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
     handler(WifiRadioEvent::ScanFinished);
@@ -262,7 +348,10 @@ bool WifiRadio::startScan() {
   return true;
 }
 std::vector<WifiNetwork> WifiRadio::takeScanResults() { return state().networks; }
-void WifiRadio::connect(const std::string& name, const std::string& password) {
+void WifiRadio::connect(const std::string& name, const std::string& password, const RadioAddress& address, const WifiNetwork* seen) {
+  if (state().wifiRefusesAddress) return handler(WifiRadioEvent::AddressRefused);
+  state().wifiAddress = address;
+  state().wifiJoins.push_back({name, address, seen != nullptr});
   std::thread([this, name, password] {
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
     if (!state().wifiAnswers) return;
@@ -275,7 +364,7 @@ void WifiRadio::connect(const std::string& name, const std::string& password) {
 void WifiRadio::disconnect() { joinedNetwork.clear(); }
 WifiLinkInfo WifiRadio::linkInfo() const {
   if (joinedNetwork.empty()) return {};
-  return {joinedNetwork, "192.168.1.57", "192.168.1.1", "255.255.255.0", "192.168.1.1", "24:58:7C:0A:11:9E", -54, 6};
+  return {joinedNetwork, "192.168.1.57", "192.168.1.1", "255.255.255.0", "192.168.1.1", state().wifiAddress.isFactory() ? "24:58:7C:0A:11:9E" : state().wifiAddress.text(), -54, 6};
 }
 
 struct BleRadio::Stack {
@@ -285,8 +374,16 @@ struct BleRadio::Stack {
 BleRadio::BleRadio() : stack(std::make_unique<Stack>()) {}
 BleRadio::~BleRadio() = default;
 void BleRadio::begin(Handlers eventHandlers) { stack->handlers = std::move(eventHandlers); }
-bool BleRadio::on(const std::string&) { return true; }
-void BleRadio::off() { stack->linked = false; }
+bool BleRadio::on() { return true; }
+void BleRadio::off() {
+  stack->linked = false;
+  state().bleName.clear();
+}
+void BleRadio::setVisible(bool isVisible, const std::string& deviceName) { state().bleName = isVisible ? deviceName : ""; }
+bool BleRadio::useAddress(const RadioAddress& address) {
+  state().bleAddress = address;
+  return true;
+}
 bool BleRadio::startScan(uint32_t) {
   std::thread([this] {
     for (const BleDevice& gadget : state().gadgets) stack->handlers.deviceFound(gadget);

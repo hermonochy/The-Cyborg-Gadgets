@@ -9,12 +9,29 @@ Open **Games** in the launcher. Each game has a page with *Play*, *How to play*,
 - **Pause:** tap the sign at the top centre, press BOOT, or let the screen go off. The pause menu has Resume, Restart, Save (where a game can be saved), Settings, How to play and Exit.
 - **Saving:** games marked below are also saved by themselves when you leave them and before the watch sleeps deeply.
 - **Alarms and timers** go on. An alert pauses the game.
-- **Tilt:** the way you hold the watch when a game starts or goes on is its neutral position. Sensitivity, dead zone and direction are in each game's settings. Every tilt game can also be played by touch.
+- **Tilt:** see [below](#tilt-controls). Every tilt game can also be played by touch.
 - **One finger:** the touch controller reports only one, so no game needs two.
 - **Frame rate:** *Games > ⋮ > Show the frame rate* displays pictures per second and the time each step and picture take.
 - After three minutes without a touch or movement, a game pauses so that it does not keep the screen on.
 
 **Not measured yet:** how many pictures per second the watch really reaches. Simulation speed never depends on it: every game advances in fixed steps, and pictures are left out if necessary. The heaviest to draw are likely to be Last Light, Drone Dash, Grand Circuit and Open Skies.
+
+## Tilt controls
+
+When a game with tilt control starts, hold the watch still for a moment the way you like to play, flat or upright, sitting or lying. That is its **neutral position**, and the display turns with it as usual before the game begins. During a game, *Pause > Set neutral position* takes a new one, for example after you have sat down differently. A pause alone does not change it.
+
+All games share one control that combines the gyroscope, for quick and calm movement, with the accelerometer, for the true position. It learns the gyroscope's resting error by itself whenever the watch lies still. Shaking and knocks hardly count.
+
+*Settings* of each game, further down, under *Tilt control*:
+
+| | Choices | What it does |
+|---|---|---|
+| Sensitivity | Very low to very high | How far you have to tilt for the full effect |
+| Dead zone | None to large | How far around the middle nothing happens |
+| Smoothing | Little, normal, strong | Strong is calmer, little is more direct |
+| Left and right, Forward and back | Normal, reversed | Flight games often feel better with *forward and back* reversed |
+
+*Try the tilt control* on the same page shows a ball that follows your hand, without a game around it. If it moves the wrong way in every position, the sensor on your board is mounted differently from what Waveshare's drawing says; reverse the directions then.
 
 ## Arcade
 
@@ -24,7 +41,7 @@ Eat, grow and do not bite yourself. It gets faster with every bite.
 
 **Controls.** Swipe in the direction the snake should take. In the settings you can choose taps instead, which turn it left or right, or steering by tilting the watch. Yellow rings are worth five times as much but vanish after a few seconds.
 
-**Settings.** Steering (Swipe, Tap left or right, Tilt); Speed (Slow, Normal, Fast); Arena (Open edges, Walls, Blocks, Corridors). Tilt sensitivity, dead zone and inversion.
+**Settings.** Steering (Swipe, Tap left or right, Tilt); Speed (Slow, Normal, Fast); Arena (Open edges, Walls, Blocks, Corridors). [Tilt](#tilt-controls).
 
 ### Rebound
 
@@ -54,7 +71,7 @@ Drift through a field of asteroids, break them up and dodge what is left.
 
 **Controls.** Put a finger anywhere and drag: the ship turns that way, and further out it fires its engine. It keeps drifting when you let go. In the settings you can steer by tilting instead and hold the screen for thrust. The guns fire by themselves unless you turn that off.
 
-**Settings.** Steering (Drag, Tilt); Guns (Always firing, Only while touching). Tilt sensitivity, dead zone and inversion.
+**Settings.** Steering (Drag, Tilt); Guns (Always firing, Only while touching). [Tilt](#tilt-controls).
 
 ### Swarm
 
@@ -82,7 +99,7 @@ Run, jump and collect gems through four worlds full of spikes, lava and grumpy c
 
 **Controls.** The lower left half of the screen walks: touch left or right of its middle. A touch anywhere else jumps; keep it there to jump higher, and tap again in the air for a second jump. The hero keeps walking for a moment while your finger moves over to jump. Land on creatures to get rid of them. Flags save your place, and thirty gems are worth a life. You can also walk by tilting the watch; choose that in the settings.
 
-**Settings.** Walking (Touch, Tilt). Tilt sensitivity, dead zone and inversion. The game in progress is saved.
+**Settings.** Walking (Touch, Tilt). [Tilt](#tilt-controls). The game in progress is saved.
 
 ### Arena
 
@@ -90,7 +107,7 @@ Four battlegrounds, four weapons and far too many enemies. How many waves can yo
 
 **Controls.** Drag anywhere to walk. The nearest enemy in sight is aimed at and shot by itself, so your job is to stay on the move. A quick tap dashes in the direction you walk, through enemies and shots; the thin bar shows when the next dash is ready. Break crates for weapons and health. Kills in quick succession multiply your points.
 
-**Settings.** Walking (Drag, Tilt). Tilt sensitivity, dead zone and inversion.
+**Settings.** Walking (Drag, Tilt). [Tilt](#tilt-controls).
 
 ### Last Light
 
@@ -98,7 +115,7 @@ Gather, build and hold out in a dark forest. Each night brings more of them.
 
 **Controls.** Drag to walk; you shoot by yourself. Stand next to trees and rocks to gather wood and stone. Tap Wall or Turret at the bottom to build in front of you. Beasts leave scrap, and enough of it lets you choose an upgrade. A night lasts 75 seconds; use the short dawn to gather and repair.
 
-**Settings.** Walking (Drag, Tilt). Tilt sensitivity, dead zone and inversion. The game in progress is saved.
+**Settings.** Walking (Drag, Tilt). [Tilt](#tilt-controls). The game in progress is saved.
 
 ### Station Zero
 
@@ -106,7 +123,7 @@ A space station has been taken over. Clear its five decks, seen through your own
 
 **Controls.** Hold the watch sideways. Drag on the left to walk and turn. Hold the right side to fire; sliding there turns too. A tap on the left also fires. Tap the weapon at the bottom to change it. Doors open by themselves, but some need a key card. The green chequered wall leads to the next deck. In the settings, tilting the watch can do the turning.
 
-**Settings.** Turning (Drag, Drag and tilt). Tilt sensitivity, dead zone and inversion. The game in progress is saved.
+**Settings.** Turning (Drag, Drag and tilt). [Tilt](#tilt-controls). The game in progress is saved.
 
 ## Racing
 
@@ -116,7 +133,7 @@ Races against up to five rivals on four tracks, seen from above.
 
 **Controls.** The car accelerates by itself. Drag left and right to steer and slide down to brake. With tilt steering, turn the watch like a wheel and touch the screen to brake. Brake before tight bends: too fast and the car slides, and beyond the kerbs it gets stuck in soft ground. Your best race times are kept for each track.
 
-**Settings.** Track (Meadow Ring, Harbour, Dune Run, Frost Pass); Steering (Drag, Tilt); Rivals (None, Three, Five); Their skill (Easy, Normal, Hard). Tilt sensitivity, dead zone and inversion.
+**Settings.** Track (Meadow Ring, Harbour, Dune Run, Frost Pass); Steering (Drag, Tilt); Rivals (None, Three, Five); Their skill (Easy, Normal, Hard). [Tilt](#tilt-controls).
 
 ### Rush Hour
 
@@ -124,7 +141,7 @@ Weave through endless traffic that gets faster and faster.
 
 **Controls.** Drag left and right to steer and slide down to brake, or steer by tilting the watch and touch the screen to brake. Every overtaken car counts, more so in quick succession and when it was close. An orange light shows who is about to change lanes. The third crash ends the ride.
 
-**Settings.** Steering (Drag, Tilt); Road (One way, Oncoming traffic). Tilt sensitivity, dead zone and inversion.
+**Settings.** Steering (Drag, Tilt); Road (One way, Oncoming traffic). [Tilt](#tilt-controls).
 
 ### Horizon Rally
 
@@ -132,7 +149,7 @@ Five stages from the coast to the city at night, against eleven rivals and the c
 
 **Controls.** Hold the watch sideways. The car accelerates by itself: drag left and right to steer, slide down to brake. With tilt steering, turn the watch like a wheel and touch the screen to brake. Slow down for bends with arrows. Each checkpoint adds time; when it runs out, the ride is over.
 
-**Settings.** Steering (Drag, Tilt); Time limit (Relaxed, Normal, Tight); Route (Always the same, New each time). Tilt sensitivity, dead zone and inversion.
+**Settings.** Steering (Drag, Tilt); Time limit (Relaxed, Normal, Tight); Route (Always the same, New each time). [Tilt](#tilt-controls).
 
 ## Simulation
 
@@ -142,7 +159,7 @@ A flight simulator with real aerodynamics, five aircraft, six airports and chang
 
 **Controls.** Hold the watch sideways and tilt it to fly: lower the right side to bank right, raise the top edge to climb. Slide up and down at the left edge for the throttle and sideways in the middle for the rudder. To take off, give full throttle and pull gently at about 110 km/h (jet: 230). Never get too slow: when the warning sounds, lower the nose. To land, come in with flaps along the runway's line: two white and two red lights mean the right slope. Close the throttle over the runway; at idle, the wheels brake. The two needles show the ideal path. Touch control replaces tilting in the settings.
 
-**Settings.** Mission (Free flight, Landings, Air post); Aircraft (Skylark, Heron, Sparrow, Peregrine jet, Albatross glider); Weather (Fair, Windy, Stormy, Haze, Evening); Control (Tilt, Touch); Trim help (On, Off); Landscape (Green isles, High country, New each time). Tilt sensitivity, dead zone and inversion. The game in progress is saved.
+**Settings.** Mission (Free flight, Landings, Air post); Aircraft (Skylark, Heron, Sparrow, Peregrine jet, Albatross glider); Weather (Fair, Windy, Stormy, Haze, Evening); Control (Tilt, Touch); Trim help (On, Off); Landscape (Green isles, High country, New each time). [Tilt](#tilt-controls). The game in progress is saved.
 
 ### Long Way Up
 
@@ -150,7 +167,7 @@ Spaceflight by Newton's laws: launch, orbit, dock with a station and land on moo
 
 **Controls.** Hold the flame to run the engine; sliding sideways there turns the ship, as the round pad on the left does. The button in the middle holds a direction: Forward and Backward along the flight, Up, towards the Target, or Match, which cancels the speed relative to it. The arrows below make time run faster. Tap the names at the top to change view and target. To launch, climb and lean over to the right little by little; at the top of the path, hold Forward and burn until the low point is above 70 km. The line "Speed up ... in ..." tells when and how much to burn to meet the target; tap it to wait for the moment. Within 6 km of the station the pad pushes gently sideways: dock with less than 4 m/s. Land with less than 9 m/s, upright. Coming home, the parachute opens by itself.
 
-**Settings.** Mission (Launch, Docking, Moon landing, Explore); Turning (Touch, Touch and tilt); Explore (Home, A new system). Tilt sensitivity, dead zone and inversion. The game in progress is saved.
+**Settings.** Mission (Launch, Docking, Moon landing, Explore); Turning (Touch, Touch and tilt); Explore (Home, A new system). [Tilt](#tilt-controls). The game in progress is saved.
 
 ### Fair Winds
 
@@ -158,7 +175,7 @@ Sail a small boat in changing wind, alone or in a race against three others.
 
 **Controls.** Drag left and right to steer (or tilt the watch), up and down to let the sheet out or pull it in. The dial at the bottom shows the wind in cyan and, in red, where you cannot sail: to get there, zigzag along its edges. Let the sheet out until the sail flutters, then pull it in a little; the green mark shows the best place. Dark water is a gust: it is fast, but let the sheet out before the boat tips over, or reef the sail. Round the orange marks in turn.
 
-**Settings.** Course (Free sailing, Up and down, Triangle, Between islands); Wind (Light, Fresh, Strong); Steering (Drag, Tilt); Sheet (By hand, with a hint, By hand, Automatic); Other boats (None, Three). Tilt sensitivity, dead zone and inversion.
+**Settings.** Course (Free sailing, Up and down, Triangle, Between islands); Wind (Light, Fresh, Strong); Steering (Drag, Tilt); Sheet (By hand, with a hint, By hand, Automatic); Other boats (None, Three). [Tilt](#tilt-controls).
 
 ## Strategy
 
@@ -202,7 +219,7 @@ Descend twelve floors of a dungeon that is different every time. Your progress i
 
 **Controls.** Drag to walk; your sword strikes whatever comes close. A quick tap dashes past danger, and the red flask at the bottom right drinks a potion. Better equipment is put on by itself and the rest is sold. Each level lets you improve strength, vitality or agility. Find the golden stairs; every third floor a warden guards them. Springs heal you once.
 
-**Settings.** Walking (Drag, Tilt). Tilt sensitivity, dead zone and inversion. The game in progress is saved.
+**Settings.** Walking (Drag, Tilt). [Tilt](#tilt-controls). The game in progress is saved.
 
 ## Sports
 
@@ -218,9 +235,9 @@ Nine holes on three courses, with wind, bunkers, water and sloping greens.
 
 Tilt the watch and roll a marble past holes, ice and conveyors to the green goal.
 
-**Controls.** Hold the watch flat or at an angle that is comfortable; that becomes the neutral position. Tilt it to let the marble roll. Holes send it back to the start. Collect coins for points, and all keys to open the violet doors. Ice hardly slows the marble, and conveyors carry it along. If you prefer, drag to tilt the board with a finger: see the settings.
+**Controls.** Tilt the watch to let the marble roll. Holes send it back to the start. Collect coins for points, and all keys to open the violet doors. Ice hardly slows the marble, and conveyors carry it along. If you prefer, drag to tilt the board with a finger: see the settings.
 
-**Settings.** Control (Tilt, Drag). Tilt sensitivity, dead zone and inversion. The game in progress is saved.
+**Settings.** Control (Tilt, Drag). [Tilt](#tilt-controls). The game in progress is saved.
 
 ### Slalom
 
@@ -228,11 +245,11 @@ Ski down three slopes through every gate, against the clock.
 
 **Controls.** Tilt the watch left and right to turn the skis. Touch the screen to crouch, which is faster but only pays off when you go straight. Wide turns keep more speed than hard ones. Each missed gate costs three seconds. In the settings you can steer by dragging instead; drag down to crouch.
 
-**Settings.** Slope (Gentle, Steep, Very steep); Steering (Tilt, Drag); Course (Always the same, New each time). Tilt sensitivity, dead zone and inversion.
+**Settings.** Slope (Gentle, Steep, Very steep); Steering (Tilt, Drag); Course (Always the same, New each time). [Tilt](#tilt-controls).
 
 ## Your own levels
 
-Seven games look for a text file on the SD card before they use their built-in levels. Nothing else needs a card. The file replaces the built-in levels of that game; delete or rename it to get them back. Limit: 64 KB. A file without a usable level is ignored, or the game says so. The project's folder `sdcard/` holds the built-in levels as files: copy the one you want to change to the card.
+The levels of seven games are text files on the internal storage, in the folder `Games`. No card is needed. To make your own, either change a file there in the notepad, or put one with the same name on the SD card, which then counts instead. To get the original back, delete or rename your file, then choose *Settings > Storage > Game data and examples*. Limit: 64 KB. A file without a usable level is passed over: first the card, then the internal storage, then the copy inside the firmware, so a damaged file never stops a game.
 
 | Game | File | Levels are separated by |
 |---|---|---|

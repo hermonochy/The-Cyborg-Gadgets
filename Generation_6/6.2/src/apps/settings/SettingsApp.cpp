@@ -53,6 +53,8 @@ class SettingsMenuPage : public Page {
     ui::listRow(list, icons::volume, "Sound", "Volume, feedback, microphone", [this] { app().show<SoundPage>(); });
     ui::listRow(list, icons::clock, "Date and time", "Zone, format, synchronisation", [this] { app().show<DateTimePage>(); });
     ui::listRow(list, icons::broadcast, "Connections", "Wi-Fi, Bluetooth, gadgets", [this] { app().show<ConnectionPage>(); });
+    ui::listRow(list, icons::shield, "Privacy", "Tracking, addresses, traces", [this] { app().show<PrivacyPage>(); });
+    ui::listRow(list, icons::lock, "Screen lock", "PIN", [this] { app().show<LockPage>(); });
     ui::listRow(list, icons::compass, "Motion", "Raise to wake, calibration", [this] { app().show<MotionPage>(); });
     ui::listRow(list, icons::battery3, "Power", "Battery and sleep", [this] { app().show<PowerPage>(); });
     ui::listRow(list, icons::watch, "Buttons", "What BOOT and PWR do", [this] { app().show<ButtonsPage>(); });

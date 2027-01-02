@@ -7,16 +7,6 @@ namespace {
 constexpr int tile = 40;
 
 // Four battlegrounds: # wall, ~ water that stops feet but not shots, T a crate that breaks.
-constexpr const char* builtInMaps =
-    "########################\n#......................#\n#......................#\n#...##..........##.....#\n#...#............#..T..#\n#..........##..........#\n#....T.....##..........#\n#......................#\n"
-    "#..##..............##..#\n#......................#\n#.........T..T.........#\n#...#............#.....#\n#...##..........##.....#\n#......................#\n#......................#\n########################\n---\n"
-    "########################\n#......~~~~~~~~........#\n#......~~~~~~~~........#\n#..T.....~~~~......T...#\n#......................#\n#...###........###.....#\n#...#............#.....#\n#..........TT..........#\n"
-    "#..........TT..........#\n#...#............#.....#\n#...###........###.....#\n#......................#\n#..T.....~~~~......T...#\n#......~~~~~~~~........#\n#......~~~~~~~~........#\n########################\n---\n"
-    "########################\n#.....#........#.......#\n#.....#........#.......#\n#.....T........T.......#\n#.....#........#.......#\n###T###........###T#####\n#......................#\n#..........##..........#\n"
-    "#..........##..........#\n#......................#\n###T###........###T#####\n#.....#........#.......#\n#.....T........T.......#\n#.....#........#.......#\n#.....#........#.......#\n########################\n---\n"
-    "########################\n#......................#\n#..#..#..#....#..#..#..#\n#......................#\n#..#..#..~~~~~~..#..#..#\n#........~~~~~~........#\n#..#..#..........#..#..#\n#.........T..T.........#\n"
-    "#.........T..T.........#\n#..#..#..........#..#..#\n#........~~~~~~........#\n#..#..#..~~~~~~..#..#..#\n#......................#\n#..#..#..#....#..#..#..#\n#......................#\n########################\n";
-
 enum class Weapon : uint8_t { Pistol, Scatter, Rapid, Rocket };
 struct WeaponInfo {
   const char* name;
@@ -38,17 +28,14 @@ constexpr FoeInfo foeInfos[] = {{4, 10, 8, 62, 13, paint::green}, {2, 15, 6, 118
 class ArenaGame : public Game {
  public:
   void start() override {
-    maps.clear();
-    const std::string text = asset("maps.txt", builtInMaps);
-    for (size_t at = 0; at < text.size();) {
-      const size_t end = text.find("---", at);
-      const TileMap parsed = TileMap::fromText(text.substr(at, end == std::string::npos ? std::string::npos : end - at));
-      if (parsed.width() >= 10 && parsed.height() >= 10) maps.push_back(parsed);
-      if (end == std::string::npos) break;
-      at = text.find('\n', end);
-      if (at == std::string::npos) break;
-      ++at;
-    }
+    loadAsset("maps.txt", [this](const std::string& text) {
+      maps.clear();
+      for (const std::string& part : levelsIn(text)) {
+        const TileMap parsed = TileMap::fromText(part);
+        if (parsed.width() >= 10 && parsed.height() >= 10) maps.push_back(parsed);
+      }
+      return !maps.empty();
+    });
     health = 100;
     weapon = Weapon::Pistol;
     ammunition = 0;
@@ -214,7 +201,7 @@ class ArenaGame : public Game {
     hurtLeft = std::max(0.0f, hurtLeft - dt);
     stick.update(touch(), {0, 0, static_cast<float>(width()), static_cast<float>(height())});
     Vec2 way = stick.value();
-    if (option("control") == 1) way = Vec2{tilt().steer(), -tilt().pull()}.limited(1);
+    if (option("control") == 1) way = tilt().lean();
     if (way.length() > 0.15f) heading = way.normalized();
     if (touch().tapped && dashReady >= 1) {
       dashReady = 0;

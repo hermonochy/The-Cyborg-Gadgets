@@ -148,4 +148,9 @@ void AppManager::restoreSession() {
 
 void AppManager::forgetStates() { states.clear(); }
 
+void AppManager::forgetRecent() {
+  recents.clear();
+  forgetStates();
+}
+
 }  // namespace cyborg
